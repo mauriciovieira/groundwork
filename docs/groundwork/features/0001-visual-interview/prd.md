@@ -79,6 +79,13 @@ In progress: `survey` adds criteria as decisions resolve.
   together: its alternatives (the agent declares single or multiple choice), a free-text
   field that is always present, and a note per alternative, hidden until the person opens it.
   The per-alternative note is what makes partial agreement expressible.
+- The agent sends Markdown by default, and one fixed page template shipped with groundwork
+  renders it with the same typography every time. A fenced `mermaid` block renders as a
+  diagram. (ADR 0002)
+- The agent may also send free HTML for a question or an alternative, such as a mockup or a
+  side-by-side comparison. It renders inside an isolated frame that cannot run script or
+  reach the surrounding page, so nothing the agent sends can answer on the person's behalf.
+  (ADR 0002)
 - History on the page is read-only. To revisit an earlier question the person says so in the
   current answer, and the agent reopens that branch the normal way, writing a superseding ADR
   where one applies. There is one way to change your mind, and it leaves a trace.
