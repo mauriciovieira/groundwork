@@ -56,6 +56,9 @@ In progress: `survey` adds criteria as decisions resolve.
 - One exception to that boundary: while an interview's page is open, its closing goes to the
   page too. The summary of what changed and the hand-off confirmation appear there, and only
   then does the page end.
+- Within one agent session, the same page carries across hand-offs between skills that
+  interview. History accumulates, with a divider per skill. The page ends when the chain
+  reaches a skill that does not interview, or when the person declines the hand-off.
 
 ## Out of scope
 
