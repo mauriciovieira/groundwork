@@ -86,6 +86,9 @@ In progress: `survey` adds criteria as decisions resolve.
   side-by-side comparison. It renders inside an isolated frame that cannot run script or
   reach the surrounding page, so nothing the agent sends can answer on the person's behalf.
   (ADR 0002)
+- The page can show an image file the agent points to, in a question or in an alternative.
+  That is all this feature does about images: it is what makes feature 0002 possible without
+  changing the page.
 - History on the page is read-only. To revisit an earlier question the person says so in the
   current answer, and the agent reopens that branch the normal way, writing a superseding ADR
   where one applies. There is one way to change your mind, and it leaves a trace.
@@ -101,6 +104,10 @@ In progress: `survey` adds criteria as decisions resolve.
 - **Single confirmations.** A hand-off offer, the `quick` log line, `code-review` confirming
   its diff range. They stay in the conversation: switching windows to answer one word costs
   more than it saves.
+- **Generating images.** How an image gets produced (provider, what `setup` asks, where the
+  key comes from, consent, cost) is feature `0002-generated-images`. It carries a different
+  kind of risk: it sends a description of the project off the machine, costs money per call
+  and needs a secret, none of which the page does.
 - **Annotating the question's own text.** Selecting a passage and commenting on it, the way a
   document review works. Richer than a note per alternative, and far more to build.
 - **Read-only output outside an interview.** Reports such as `validate`'s result or `recall`'s
