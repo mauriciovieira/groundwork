@@ -15,7 +15,8 @@ responde, isso cansa:
 
 ## Usuários
 
-Quem conduz a especificação de uma feature com o groundwork e responde às entrevistas.
+Quem conduz a especificação de uma feature com o groundwork e responde às entrevistas, em
+qualquer runtime que carregue as skills (Claude Code, Codex e os demais).
 
 ## Objetivos
 
@@ -38,7 +39,15 @@ volta para o terminal.
 
 ## Critérios de aceitação
 
-A definir. Esta seção é preenchida pelo `survey` à medida que as decisões se resolvem.
+Em construção: o `survey` acrescenta critérios à medida que as decisões se resolvem.
+
+- Nada do que a feature entrega dentro de `skills/` cita ferramenta, variável de ambiente ou
+  sintaxe de um runtime específico. O lado do agente se resume a rodar um comando de shell e
+  ler a resposta. (ADR 0001)
+- `skills/_runtime/RUNTIMES.md` descreve a entrevista visual como a quarta capacidade: o que o
+  groundwork precisa, como satisfazer e o caminho degradado. (ADR 0001)
+- Num runtime que não oferece a capacidade, a entrevista acontece na conversa, como hoje.
+  (ADR 0001)
 
 ## Fora de escopo
 
