@@ -53,9 +53,15 @@ In progress: `survey` adds criteria as decisions resolve.
   `brainstorm`, `setup`, `inception`, and the present-and-quiz step of `to-issues`.
 - The boundary is written down where the capability is described: a sequence of questions
   goes to the page, a single confirmation stays in the conversation.
+- One exception to that boundary: while an interview's page is open, its closing goes to the
+  page too. The summary of what changed and the hand-off confirmation appear there, and only
+  then does the page end.
 
 ## Out of scope
 
 - **Single confirmations.** A hand-off offer, the `quick` log line, `code-review` confirming
   its diff range. They stay in the conversation: switching windows to answer one word costs
   more than it saves.
+- **Read-only output outside an interview.** Reports such as `validate`'s result or `recall`'s
+  reconstruction stay in the terminal, however long. Sending everything long to a page is
+  visual output, a different and much larger feature than a visual interview.
