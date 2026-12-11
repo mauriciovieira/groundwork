@@ -79,6 +79,9 @@ In progress: `survey` adds criteria as decisions resolve.
   together: its alternatives (the agent declares single or multiple choice), a free-text
   field that is always present, and a note per alternative, hidden until the person opens it.
   The per-alternative note is what makes partial agreement expressible.
+- History on the page is read-only. To revisit an earlier question the person says so in the
+  current answer, and the agent reopens that branch the normal way, writing a superseding ADR
+  where one applies. There is one way to change your mind, and it leaves a trace.
 - History is held by the server, not by the browser: closing and reopening the tab within a
   session brings it back.
 - When the page starts from scratch (a new agent session, or the server died mid-interview),
