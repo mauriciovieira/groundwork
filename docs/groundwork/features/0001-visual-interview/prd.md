@@ -1,54 +1,54 @@
-# 0001. Entrevista visual
+# 0001. Visual interview
 
-## Problema
+## Problem
 
-As entrevistas do groundwork acontecem hoje dentro da conversa do terminal. Para quem
-responde, isso cansa:
+groundwork's interviews happen inside the terminal conversation today. For the person
+answering, that is tiring:
 
-- A leitura é difícil. Letra pequena e texto corrido de terminal são bem menos agradáveis
-  do que uma página com tipografia confortável.
-- Não dá para enxergar o todo. O histórico de perguntas e decisões só existe rolando o
-  terminal para cima.
-- As respostas são limitadas. Falta espaço para anotar, escrever texto livre maior ou
-  marcar várias coisas de uma vez.
-- As opções aparecem como rótulos curtos, não como a coisa em si.
+- Reading is hard. Small type and running terminal text are far less pleasant than a page
+  with comfortable typography.
+- There is no way to see the whole. The history of questions and decisions only exists by
+  scrolling the terminal up.
+- Answers are limited. There is no room to annotate, write longer free text, or mark several
+  things at once.
+- Options show up as short labels, not as the thing itself.
 
-## Usuários
+## Users
 
-Quem conduz a especificação de uma feature com o groundwork e responde às entrevistas, em
-qualquer runtime que carregue as skills (Claude Code, Codex e os demais).
+Whoever drives the specification of a feature with groundwork and answers its interviews, on
+any runtime that loads the skills (Claude Code, Codex and the rest).
 
-## Objetivos
+## Goals
 
-Em ordem de prioridade:
+In priority order:
 
-1. **Legibilidade.** Ler as perguntas e o contexto delas numa página do navegador, com
-   tipografia confortável, em vez de ler no terminal.
-2. **Enxergar o todo.** O histórico de perguntas e decisões da entrevista fica visível na
-   mesma página, rolando.
-3. **Respostas ricas.** Anotar, escrever texto livre maior e marcar várias coisas de uma vez.
-4. **Ver as opções de verdade.** Secundário em relação aos três acima.
+1. **Legibility.** Read the questions and their context on a browser page with comfortable
+   typography, instead of in the terminal.
+2. **Seeing the whole.** The interview's history of questions and decisions stays visible on
+   the same page, by scrolling.
+3. **Rich answers.** Annotate, write longer free text, and mark several things at once.
+4. **Seeing the real options.** Secondary to the three above.
 
-Em todos os casos, o agente recebe as respostas sem que a pessoa precise copiar nada de
-volta para o terminal.
+In every case the agent receives the answers without the person copying anything back into
+the terminal.
 
-## Não-objetivos
+## Non-goals
 
-- **O HTML não é um artefato.** A página é efêmera e não fica gravada no repositório. Todo o
-  registro continua em Markdown, como hoje: `prd.md`, ADRs e glossário.
+- **The HTML is not an artifact.** The page is ephemeral and is never saved to the
+  repository. All record keeping stays in Markdown, as today: `prd.md`, ADRs and the glossary.
 
-## Critérios de aceitação
+## Acceptance criteria
 
-Em construção: o `survey` acrescenta critérios à medida que as decisões se resolvem.
+In progress: `survey` adds criteria as decisions resolve.
 
-- Nada do que a feature entrega dentro de `skills/` cita ferramenta, variável de ambiente ou
-  sintaxe de um runtime específico. O lado do agente se resume a rodar um comando de shell e
-  ler a resposta. (ADR 0001)
-- `skills/_runtime/RUNTIMES.md` descreve a entrevista visual como a quarta capacidade: o que o
-  groundwork precisa, como satisfazer e o caminho degradado. (ADR 0001)
-- Num runtime que não oferece a capacidade, a entrevista acontece na conversa, como hoje.
-  (ADR 0001)
+- Nothing the feature ships inside `skills/` names a tool, environment variable or syntax of
+  a specific runtime. The agent's side comes down to running a shell command and reading the
+  answer. (ADR 0001)
+- `skills/_runtime/RUNTIMES.md` describes the visual interview as the fourth capability: what
+  groundwork needs, how to satisfy it, and the degraded path. (ADR 0001)
+- On a runtime that does not offer the capability, the interview happens in the conversation,
+  as it does today. (ADR 0001)
 
-## Fora de escopo
+## Out of scope
 
-A definir.
+To be defined.
