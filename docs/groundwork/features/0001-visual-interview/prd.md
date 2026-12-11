@@ -48,7 +48,14 @@ In progress: `survey` adds criteria as decisions resolve.
   groundwork needs, how to satisfy it, and the degraded path. (ADR 0001)
 - On a runtime that does not offer the capability, the interview happens in the conversation,
   as it does today. (ADR 0001)
+- Every sequence of questions goes to the page. Today that means the `interview-loop`
+  technique (which covers `survey`, `triage`, `verify` and `improve-codebase-architecture`),
+  `brainstorm`, `setup`, `inception`, and the present-and-quiz step of `to-issues`.
+- The boundary is written down where the capability is described: a sequence of questions
+  goes to the page, a single confirmation stays in the conversation.
 
 ## Out of scope
 
-To be defined.
+- **Single confirmations.** A hand-off offer, the `quick` log line, `code-review` confirming
+  its diff range. They stay in the conversation: switching windows to answer one word costs
+  more than it saves.
