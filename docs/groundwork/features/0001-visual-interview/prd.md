@@ -62,6 +62,12 @@ In progress: `survey` adds criteria as decisions resolve.
 - Within one agent session, the same page carries across hand-offs between skills that
   interview. History accumulates, with a divider per skill. The page ends when the chain
   reaches a skill that does not interview, or when the person declines the hand-off.
+- The page is the default wherever the capability is available. A documented key in
+  `docs/groundwork/config.json` turns it off for a repository, and asking in the conversation
+  ("ask me here") turns it off for one session. An absent key means on, and `setup` lists the
+  key in the config shape it writes.
+- Every time a page opens, the conversation says so in one line, including how to turn it
+  off. The CHANGELOG entry for the release announces the new default.
 - History is held by the server, not by the browser: closing and reopening the tab within a
   session brings it back.
 - When the page starts from scratch (a new agent session, or the server died mid-interview),
