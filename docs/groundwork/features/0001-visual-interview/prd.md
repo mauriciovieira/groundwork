@@ -75,6 +75,10 @@ In progress: `survey` adds criteria as decisions resolve.
   browser can appear to open with nobody looking at it.
 - That fallback holds for the rest of the session: the agent does not retry the page on every
   question. The person can switch back by opening the URL and saying so ("use the page").
+- The page still asks one question at a time. Each question takes three kinds of answer
+  together: its alternatives (the agent declares single or multiple choice), a free-text
+  field that is always present, and a note per alternative, hidden until the person opens it.
+  The per-alternative note is what makes partial agreement expressible.
 - History is held by the server, not by the browser: closing and reopening the tab within a
   session brings it back.
 - When the page starts from scratch (a new agent session, or the server died mid-interview),
@@ -87,6 +91,8 @@ In progress: `survey` adds criteria as decisions resolve.
 - **Single confirmations.** A hand-off offer, the `quick` log line, `code-review` confirming
   its diff range. They stay in the conversation: switching windows to answer one word costs
   more than it saves.
+- **Annotating the question's own text.** Selecting a passage and commenting on it, the way a
+  document review works. Richer than a note per alternative, and far more to build.
 - **Read-only output outside an interview.** Reports such as `validate`'s result or `recall`'s
   reconstruction stay in the terminal, however long. Sending everything long to a page is
   visual output, a different and much larger feature than a visual interview.
