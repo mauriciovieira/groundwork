@@ -68,6 +68,13 @@ In progress: `survey` adds criteria as decisions resolve.
   key in the config shape it writes.
 - Every time a page opens, the conversation says so in one line, including how to turn it
   off. The CHANGELOG entry for the release announces the new default.
+- The agent learns whether the page opened from the page itself, not from the command that
+  opens a browser: the server knows when a browser has loaded the page. If none has within a
+  short window (about 30 seconds, to be tuned in use), the agent says so, shows the URL, and
+  asks the question in the conversation. This is what makes a remote session safe, where a
+  browser can appear to open with nobody looking at it.
+- That fallback holds for the rest of the session: the agent does not retry the page on every
+  question. The person can switch back by opening the URL and saying so ("use the page").
 - History is held by the server, not by the browser: closing and reopening the tab within a
   session brings it back.
 - When the page starts from scratch (a new agent session, or the server died mid-interview),
