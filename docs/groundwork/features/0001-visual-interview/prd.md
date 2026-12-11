@@ -36,6 +36,9 @@ the terminal.
 
 - **The HTML is not an artifact.** The page is ephemeral and is never saved to the
   repository. All record keeping stays in Markdown, as today: `prd.md`, ADRs and the glossary.
+- **No second record.** The transcript of questions and answers is not kept once the server
+  stops. A stored transcript would drift from the Markdown the moment someone edits a PRD by
+  hand.
 
 ## Acceptance criteria
 
@@ -59,6 +62,12 @@ In progress: `survey` adds criteria as decisions resolve.
 - Within one agent session, the same page carries across hand-offs between skills that
   interview. History accumulates, with a divider per skill. The page ends when the chain
   reaches a skill that does not interview, or when the person declines the hand-off.
+- History is held by the server, not by the browser: closing and reopening the tab within a
+  session brings it back.
+- When the page starts from scratch (a new agent session, or the server died mid-interview),
+  it opens with a recap the agent writes from the Markdown record (`prd.md`, ADRs, glossary),
+  placed before the first question. It is a summary of decisions, not the original
+  conversation.
 
 ## Out of scope
 
