@@ -89,6 +89,10 @@ In progress: `survey` adds criteria as decisions resolve.
 - The page can show an image file the agent points to, in a question or in an alternative.
   That is all this feature does about images: it is what makes feature 0002 possible without
   changing the page.
+- While the page waits for an answer, an answer typed in the conversation counts too,
+  question by question, without switching the page off. The agent records it on the page as
+  the answer to that question, so the history stays whole, and moves on. If both arrive, the
+  first one wins and the page shows where it came from.
 - History on the page is read-only. To revisit an earlier question the person says so in the
   current answer, and the agent reopens that branch the normal way, writing a superseding ADR
   where one applies. There is one way to change your mind, and it leaves a trace.
