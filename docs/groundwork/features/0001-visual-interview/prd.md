@@ -93,6 +93,10 @@ In progress: `survey` adds criteria as decisions resolve.
   question by question, without switching the page off. The agent records it on the page as
   the answer to that question, so the history stays whole, and moves on. If both arrive, the
   first one wins and the page shows where it came from.
+- With the page open, the agent still writes every question in full in the conversation:
+  question, context and alternatives. The interview can be followed and answered from either
+  place. What only a browser can render (a diagram, an HTML mockup, an image) is referenced
+  in the conversation rather than reproduced. (ADR 0003)
 - History on the page is read-only. To revisit an earlier question the person says so in the
   current answer, and the agent reopens that branch the normal way, writing a superseding ADR
   where one applies. There is one way to change your mind, and it leaves a trace.
