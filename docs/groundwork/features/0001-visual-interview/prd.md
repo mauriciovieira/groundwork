@@ -114,6 +114,13 @@ In progress: `survey` adds criteria as decisions resolve.
   answer and continues. (ADR 0005)
 - groundwork ships only a neutral wait command. A runtime that can wake the agent when a
   background command finishes may use that instead of waiting in slices. (ADR 0005)
+- The server ends when the agent ends the interview, and the page then shows that it is
+  over. It also ends on its own after about an hour with no contact (to be tuned in use),
+  where contact means the agent or an open tab, which checks in with the server periodically.
+  A session killed mid-interview therefore leaves no server behind for long, while a tab left
+  open overnight keeps the server alive and the morning's answer is accepted.
+- If the server has ended by the time the person returns, the agent starts a new page with
+  the recap and asks the pending question again.
 - History on the page is read-only. To revisit an earlier question the person says so in the
   current answer, and the agent reopens that branch the normal way, writing a superseding ADR
   where one applies. There is one way to change your mind, and it leaves a trace.
