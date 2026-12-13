@@ -108,6 +108,12 @@ In progress: `survey` adds criteria as decisions resolve.
   the person's place. (ADR 0004)
 - The server serves only the page and the image files the agent registered, never an
   arbitrary path on disk. (ADR 0004)
+- The agent waits for an answer for about 30 minutes in total (to be tuned in use), then
+  stops and says so in the conversation. The page keeps accepting the answer and the server
+  holds it. When the person says anything in the conversation, the agent fetches the held
+  answer and continues. (ADR 0005)
+- groundwork ships only a neutral wait command. A runtime that can wake the agent when a
+  background command finishes may use that instead of waiting in slices. (ADR 0005)
 - History on the page is read-only. To revisit an earlier question the person says so in the
   current answer, and the agent reopens that branch the normal way, writing a superseding ADR
   where one applies. There is one way to change your mind, and it leaves a trace.
