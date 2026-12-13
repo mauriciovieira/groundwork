@@ -51,6 +51,12 @@ In progress: `survey` adds criteria as decisions resolve.
   groundwork needs, how to satisfy it, and the degraded path. (ADR 0001)
 - On a runtime that does not offer the capability, the interview happens in the conversation,
   as it does today. (ADR 0001)
+- The server and the agent's command are one Python file that uses only the standard
+  library, shipped under `skills/_runtime/`. `python3` 3.8 or newer is a prerequisite of the
+  page and of nothing else in groundwork. (project ADR 0001, in `docs/groundwork/adr/`)
+- Where `python3` is missing, the interview happens in the conversation and the agent says
+  why in one line. Checking for it never raises an installer prompt, which matters on macOS.
+  (project ADR 0001)
 - Every sequence of questions goes to the page. Today that means the `interview-loop`
   technique (which covers `survey`, `triage`, `verify` and `improve-codebase-architecture`),
   `brainstorm`, `setup`, `inception`, and the present-and-quiz step of `to-issues`.
@@ -86,6 +92,9 @@ In progress: `survey` adds criteria as decisions resolve.
 - The agent sends Markdown by default, and one fixed page template shipped with groundwork
   renders it with the same typography every time. A fenced `mermaid` block renders as a
   diagram. (ADR 0002)
+- Markdown is rendered in the browser by a library shipped with the plugin. The diagram
+  library loads from a CDN, at a pinned version with an integrity check. Without a network
+  connection a diagram shows as its source and everything else works. (project ADR 0001)
 - The agent may also send free HTML for a question or an alternative, such as a mockup or a
   side-by-side comparison. It renders inside an isolated frame that cannot run script or
   reach the surrounding page, so nothing the agent sends can answer on the person's behalf.
