@@ -69,7 +69,8 @@ In progress: `survey` adds criteria as decisions resolve.
   interview. History accumulates, with a divider per skill. The page ends when the chain
   reaches a skill that does not interview, or when the person declines the hand-off.
 - The page is the default wherever the capability is available. A documented key in
-  `docs/groundwork/config.json` turns it off for a repository, and asking in the conversation
+  `docs/groundwork/config.json`, `"visual_interview": false`, turns it off for a repository,
+  and asking in the conversation
   ("ask me here") turns it off for one session. An absent key means on, and `setup` lists the
   key in the config shape it writes.
 - Every time a page opens, the conversation says so in one line, including how to turn it
@@ -143,6 +144,15 @@ In progress: `survey` adds criteria as decisions resolve.
   it opens with a recap the agent writes from the Markdown record (`prd.md`, ADRs, glossary),
   placed before the first question. It is a summary of decisions, not the original
   conversation.
+- `tests/run.sh` gains a group that starts the real server and drives it through the agent's
+  command. It covers the port falling through to the next free one, an answer held until the
+  agent fetches it, the first answer winning, the server ending on its own after the idle
+  limit, and the page's check-in being noticed. Each protection of ADR 0004 has a test that
+  fails when the protection is removed. The group needs `python3`, which CI has.
+- The README's section on other runtimes lists four host-dependent things instead of three,
+  and the README names `python3` as the page's prerequisite.
+- The verify feature map (`docs/groundwork/verify/features/`) gains an entry for the visual
+  interview in the same change that ships it.
 
 ## Out of scope
 
