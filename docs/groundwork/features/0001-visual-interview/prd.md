@@ -97,6 +97,9 @@ In progress: `survey` adds criteria as decisions resolve.
   question, context and alternatives. The interview can be followed and answered from either
   place. What only a browser can render (a diagram, an HTML mockup, an image) is referenced
   in the conversation rather than reproduced. (ADR 0003)
+- Each agent session has its own server and its own page. The server tries port 33333 and,
+  if that is taken, the next free one, so parallel sessions (two worktrees, an agent in each)
+  both get a page without any configuration.
 - History on the page is read-only. To revisit an earlier question the person says so in the
   current answer, and the agent reopens that branch the normal way, writing a superseding ADR
   where one applies. There is one way to change your mind, and it leaves a trace.
