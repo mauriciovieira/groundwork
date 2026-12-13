@@ -100,6 +100,14 @@ In progress: `survey` adds criteria as decisions resolve.
 - Each agent session has its own server and its own page. The server tries port 33333 and,
   if that is taken, the next free one, so parallel sessions (two worktrees, an agent in each)
   both get a page without any configuration.
+- The server listens on the loopback interface only, and no setting changes that. A remote
+  session reaches the page through port forwarding or falls back to the conversation.
+  (ADR 0004)
+- Every request must carry a random secret that is created with the server and placed in the
+  URL the agent opens. A request without it is refused, so another web site cannot answer in
+  the person's place. (ADR 0004)
+- The server serves only the page and the image files the agent registered, never an
+  arbitrary path on disk. (ADR 0004)
 - History on the page is read-only. To revisit an earlier question the person says so in the
   current answer, and the agent reopens that branch the normal way, writing a superseding ADR
   where one applies. There is one way to change your mind, and it leaves a trace.
