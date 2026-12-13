@@ -75,6 +75,10 @@ In progress: `survey` adds criteria as decisions resolve.
   browser can appear to open with nobody looking at it.
 - That fallback holds for the rest of the session: the agent does not retry the page on every
   question. The person can switch back by opening the URL and saying so ("use the page").
+- "Comfortable typography" is a fixed standard, not a setting: body text at 20 pixels, lines
+  of about 70 characters, light or dark following the system, and the system's own fonts, so
+  no font is downloaded. The page has no size control of its own; the browser's zoom still
+  works. Every question can be answered with the keyboard alone.
 - The page still asks one question at a time. Each question takes three kinds of answer
   together: its alternatives (the agent declares single or multiple choice), a free-text
   field that is always present, and a note per alternative, hidden until the person opens it.
