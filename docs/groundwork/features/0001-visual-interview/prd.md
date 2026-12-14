@@ -42,8 +42,6 @@ the terminal.
 
 ## Acceptance criteria
 
-In progress: `survey` adds criteria as decisions resolve.
-
 - Nothing the feature ships inside `skills/` names a tool, environment variable or syntax of
   a specific runtime. The agent's side comes down to running a shell command and reading the
   answer. (ADR 0001)
@@ -96,6 +94,9 @@ In progress: `survey` adds criteria as decisions resolve.
 - Markdown is rendered in the browser by a library shipped with the plugin. The diagram
   library loads from a CDN, at a pinned version with an integrity check. Without a network
   connection a diagram shows as its source and everything else works. (project ADR 0001)
+- Third-party code shipped with the plugin sits in one `vendor/` directory, byte-identical
+  to its upstream release at a pinned version. The punctuation scan in `tests/run.sh` skips
+  that directory and nothing else. (project ADR 0002)
 - The agent may also send free HTML for a question or an alternative, such as a mockup or a
   side-by-side comparison. It renders inside an isolated frame that cannot run script or
   reach the surrounding page, so nothing the agent sends can answer on the person's behalf.
@@ -165,6 +166,9 @@ In progress: `survey` adds criteria as decisions resolve.
   and needs a secret, none of which the page does.
 - **Annotating the question's own text.** Selecting a passage and commenting on it, the way a
   document review works. Richer than a note per alternative, and far more to build.
+- **Translating the page's own labels.** The template's few fixed labels (the send button,
+  the note toggle, the notice that the interview is over) are in English. Questions and
+  alternatives come in whatever language the agent writes.
 - **Read-only output outside an interview.** Reports such as `validate`'s result or `recall`'s
   reconstruction stay in the terminal, however long. Sending everything long to a page is
   visual output, a different and much larger feature than a visual interview.
