@@ -46,6 +46,10 @@ beyond logos was not mentioned when the provider was chosen.
 - groundwork sets no cost limit of its own. The sentence `setup` says when it asks for the
   variable also says that each image is a paid call, and any spending limit lives in the
   OpenAI account. (ADR 0001)
+- When a call fails, or the named variable is empty in the session, the agent says why in one
+  line and draws that screen or logo as it does without a key. It does not call again for the
+  rest of the session, since an exhausted quota or an empty variable would fail every time;
+  saying "use images" switches generation back on. (ADR 0001)
 - `docs/groundwork/config.json` stores the variable's name, never its value, as
   `"openai_api_key_env": "OPENAI_API_KEY"`. An absent key means there is none. (ADR 0001)
 - With a key configured, the agent always generates an image for an interface screen and for
@@ -62,8 +66,6 @@ beyond logos was not mentioned when the provider was chosen.
 
 Still open, to settle before this feature goes to `to-issues`:
 
-- What the agent does when the call fails with a key present, or when the named variable is
-  empty in the session.
 - Where generated files live, and whether a chosen logo outlives the interview. Feature
   0001's "No second record" applies to the interview, not obviously to a logo someone picks.
 - Who makes the call. Feature 0001 requires that the agent's side be a shell command that
