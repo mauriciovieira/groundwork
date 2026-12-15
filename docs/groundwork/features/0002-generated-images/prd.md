@@ -1,7 +1,8 @@
 # 0002. Generated images
 
-Opened during the survey of `0001-visual-interview` so the idea is not lost. It records what
-was said there and nothing more: this feature has not been surveyed yet.
+Opened during the survey of `0001-visual-interview` so the idea is not lost. The provider and
+what `setup` asks were decided afterwards. The rest has not been surveyed yet: see the open
+questions under Acceptance criteria.
 
 ## Problem
 
@@ -11,31 +12,50 @@ image.
 
 ## Users
 
-Whoever answers groundwork's interviews on the page from feature 0001, in a project that has
-access to image generation.
+Whoever answers groundwork's interviews on the page from feature 0001, and whoever sets up a
+project that has an OpenAI API key.
 
 ## Goals
 
-When the project has access to image generation, the agent uses it to illustrate questions
-and alternatives. All three of these uses are wanted:
+When the project has an OpenAI key configured, the agent always generates an image for:
 
-- **Interface screens.** How a screen would look under each option.
-- **Visual direction.** Style, mood, identity: a few paths the product's look could take.
-- **Schemes and diagrams.** Architecture, flow, an illustrated concept.
+- **Interface screens.** A mockup or wireframe of how a screen would look under each option.
+- **Logo suggestions.**
 
-The starting design, stated but not yet interrogated: `setup` asks whether the project wants
-to use OpenAI, another model, or an image-generation MCP, and the credential is read from an
-environment variable.
+During the survey of feature 0001 the person also wanted visual direction (style, mood,
+identity) and schemes and diagrams. Whether diagrams go to the image API or stay as Mermaid
+is open; visual direction beyond logos was not mentioned when the provider was chosen.
 
 ## Non-goals
 
-Not discussed yet.
+- **Other providers and image-generation MCPs.** OpenAI is the only provider for now.
 
 ## Acceptance criteria
 
-Not defined yet. `survey` has to settle at least: which providers or MCPs, what `setup` asks,
-where the key comes from, consent for sending a description of the project to an outside
-service, and cost.
+- `setup` asks for the name of the environment variable that holds the OpenAI API key (for
+  example `OPENAI_API_KEY`), or lets the person say there is none. (ADR 0001)
+- `docs/groundwork/config.json` stores the variable's name, never its value, as
+  `"openai_api_key_env": "OPENAI_API_KEY"`. An absent key means there is none. (ADR 0001)
+- With a key configured, the agent always generates an image for an interface screen and for
+  logo suggestions, through OpenAI's image API, and shows it on the page as an image file,
+  the way feature 0001 shows any image. (ADR 0001)
+- Without a key, nothing is sent to OpenAI and the agent falls back on what feature 0001's
+  page already renders, Mermaid among it. (ADR 0001)
+
+Still open, to settle before this feature goes to `to-issues`:
+
+- With a key, whether diagrams go to the image API or stay as Mermaid.
+- Without a key, what shows a screen or a logo, since Mermaid draws neither. And whether
+  agent-written HTML is still used for screens when there is a key.
+- Consent. With a key, a description of the project leaves the machine on every such
+  question.
+- A cost limit, if any.
+- What the agent does when the call fails with a key present, or when the named variable is
+  empty in the session.
+- Where generated files live, and whether a chosen logo outlives the interview. Feature
+  0001's "No second record" applies to the interview, not obviously to a logo someone picks.
+- Who makes the call. Feature 0001 requires that the agent's side be a shell command that
+  names no runtime.
 
 ## Out of scope
 

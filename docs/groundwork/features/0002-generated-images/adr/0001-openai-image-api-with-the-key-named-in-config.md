@@ -1,0 +1,45 @@
+# 0001. Images come from OpenAI's image API, with the key named in the project config
+
+## Status
+Accepted
+
+## Context
+Feature 0001's interview page can show an image file, but nothing produces one. The starting
+design was that `setup` asks whether the project wants OpenAI, another model, or an
+image-generation MCP, and that the credential comes from an environment variable.
+
+Research done in another session on 2026-12-15, and not checked again here, found:
+
+- OpenAI's image API returns raster images, PNG by default. An SVG output exists on some
+  models, behind access granted per project, generated in two steps and charged separately.
+- For logos drawn natively as vectors, other services exist (Recraft V4 Vector, through
+  several hosts, and QuiverAI Arrow).
+
+The person also holds Anthropic and Groq credentials. Whether either offers image generation
+was not checked.
+
+The person narrowed the choice to OpenAI.
+
+## Decision
+The agent generates images through OpenAI's image API.
+
+`setup` asks for the name of the environment variable that holds the key, or lets the person
+say there is none. The project config stores that name and never the value.
+
+With a key, the agent always generates an image for an interface screen (a mockup or
+wireframe) and for logo suggestions. Without a key, nothing is sent and the agent falls back
+on what feature 0001's page already renders, Mermaid among it.
+
+## Consequences
+- No secret enters the repository. The session that runs the interview must have the named
+  variable set.
+- With a key, every screen or logo question is a paid call that sends a description of the
+  project to OpenAI. Consent and a cost limit are open in the PRD.
+- Generating takes time the person waits through, once per alternative shown as an image.
+- A raster logo is a suggestion, not a finished asset: a chosen one would still need drawing
+  as a vector.
+- Adding another provider is a new decision.
+- Model names, endpoints and output formats are checked against OpenAI's documentation during
+  build, not taken from the research above:
+  - https://developers.openai.com/api/docs/guides/image-generation.md
+  - https://developers.openai.com/api/reference/resources/images/methods/generate
