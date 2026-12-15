@@ -38,6 +38,12 @@ For consent, three answers were weighed: the answer given to `setup`, once per r
 a confirmation once per session, safer where several people share a repository but one more
 question every time; or a confirmation per image, which goes against "always".
 
+The config is committed, so its answer reaches whoever clones the repository with the
+variable already set. Three answers were weighed: a notice in the line that announces the
+page, with a way to turn images off for the session; accepting it as is; or keeping the
+variable's name in a local file outside version control, which is per person but goes
+against keeping the name in the project's config.
+
 ## Decision
 The agent generates images through OpenAI's image API.
 
@@ -45,6 +51,8 @@ The agent generates images through OpenAI's image API.
 say there is none. The project config stores that name and never the value. When it asks,
 `setup` says in one sentence what will leave the machine and where, and answering with a
 name is the consent for that repository. Removing the key from the config withdraws it.
+Every session that will generate images says so in the line that announces the page, naming
+OpenAI and the variable, and "no images" turns generation off for that session.
 
 With a key, the agent always generates an image for an interface screen (a mockup or
 wireframe) and for logo suggestions, and for a screen the image replaces the HTML mockup
@@ -61,8 +69,8 @@ Diagrams are never generated through the API. With a key or without one they sta
 - With a key, every screen or logo question is a paid call that sends a description of the
   project to OpenAI. A cost limit is open in the PRD.
 - Consent belongs to the repository, not to the person. Whoever clones a repository whose
-  config names a variable, and has that variable set, sends descriptions to OpenAI without
-  being asked.
+  config names a variable, and has that variable set, is told by the opening line rather
+  than asked, and can turn images off for the session before the first one is generated.
 - Generating takes time the person waits through, once per alternative shown as an image.
 - With a key, the exact text on a screen (labels, field names) is only as right as the image
   model draws it. There is no HTML beside it to check against.

@@ -38,6 +38,11 @@ beyond logos was not mentioned when the provider was chosen.
   description of each screen or logo, sent to OpenAI. Answering with a variable name is the
   consent, once per repository, and removing the key from the config withdraws it. Nothing
   asks again per session or per image. (ADR 0001)
+- With a key, the one line that announces the page (feature 0001) also says that images are
+  generated through OpenAI with the named variable. Saying "no images" turns generation off
+  for the rest of that session, and screens and logos are drawn as they are without a key.
+  This is a notice, not a question: it protects whoever cloned the repository with the
+  variable already set. (ADR 0001)
 - `docs/groundwork/config.json` stores the variable's name, never its value, as
   `"openai_api_key_env": "OPENAI_API_KEY"`. An absent key means there is none. (ADR 0001)
 - With a key configured, the agent always generates an image for an interface screen and for
