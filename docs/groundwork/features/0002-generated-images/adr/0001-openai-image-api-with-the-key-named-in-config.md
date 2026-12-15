@@ -58,8 +58,23 @@ interview unless the person says to keep one; every one is kept in the feature's
 which piles binary files into the repository and becomes the second record feature 0001
 rules out; or every one vanishes and the person saves a logo from the browser by hand.
 
+For who makes the call, three answers were weighed: a command of the Python file that
+already serves the page; the agent calling with `curl`, which puts the key on a command line
+where the process list shows it and leaves decoding the image to tools that differ between
+macOS and Linux; or an image-generation MCP or a runtime's own tool, against feature 0001's
+rule that nothing depends on a runtime.
+
 ## Decision
 The agent generates images through OpenAI's image API.
+
+With a key, the agent always generates an image for an interface screen (a mockup or
+wireframe) and for logo suggestions, and for a screen the image replaces the HTML mockup
+instead of sitting beside it. Without a key, nothing is sent: the agent draws a screen
+as a static mockup in its own HTML and a logo suggestion as SVG it writes, both inside the
+isolated frame from feature 0001.
+
+Diagrams are never generated through the API. With a key or without one they stay as
+`mermaid` blocks, so feature 0001's diagram decisions hold unchanged.
 
 `setup` asks for the name of the environment variable that holds the key, or lets the person
 say there is none. The project config stores that name and never the value. When it asks,
@@ -79,16 +94,16 @@ Generated images vanish with the interview's server. When the person says to kee
 agent copies it into `docs/groundwork/features/NNNN-slug/images/`, and the PRD or ADR that
 records the decision links to it.
 
-With a key, the agent always generates an image for an interface screen (a mockup or
-wireframe) and for logo suggestions, and for a screen the image replaces the HTML mockup
-instead of sitting beside it. Without a key, nothing is sent: the agent draws a screen
-as a static mockup in its own HTML and a logo suggestion as SVG it writes, both inside the
-isolated frame from feature 0001.
-
-Diagrams are never generated through the API. With a key or without one they stay as
-`mermaid` blocks, so feature 0001's diagram decisions hold unchanged.
+The call is a command of the same Python file that serves feature 0001's page (project ADR
+0001), on the standard library. It reads the key from the named variable inside its own
+process and registers the resulting image with the page.
 
 ## Consequences
+- No prerequisite is added: images only appear on the page, and the page already needs
+  `python3`.
+- The key never appears on a command line, in the process list or in the conversation.
+- The Python file now makes an outbound HTTPS request. Its tests cannot call OpenAI, so they
+  exercise the command against a stand-in for the API.
 - No secret enters the repository. The session that runs the interview must have the named
   variable set.
 - With a key, every screen or logo question is a paid call that sends a description of the

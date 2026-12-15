@@ -1,8 +1,7 @@
 # 0002. Generated images
 
-Opened during the survey of `0001-visual-interview` so the idea is not lost. The provider and
-what `setup` asks were decided afterwards. The rest has not been surveyed yet: see the open
-questions under Acceptance criteria.
+Opened during the survey of `0001-visual-interview` and surveyed afterwards. It builds on
+feature 0001: nothing here works before that feature's page can show an image file.
 
 ## Problem
 
@@ -32,46 +31,59 @@ beyond logos was not mentioned when the provider was chosen.
 
 ## Acceptance criteria
 
+Every criterion below comes from this feature's ADR 0001.
+
+Setting it up:
+
 - `setup` asks for the name of the environment variable that holds the OpenAI API key (for
-  example `OPENAI_API_KEY`), or lets the person say there is none. (ADR 0001)
-- When it asks, `setup` says in one sentence what will leave the machine and where: a
-  description of each screen or logo, sent to OpenAI. Answering with a variable name is the
-  consent, once per repository, and removing the key from the config withdraws it. Nothing
-  asks again per session or per image. (ADR 0001)
+  example `OPENAI_API_KEY`), or lets the person say there is none.
+- `docs/groundwork/config.json` stores the variable's name, never its value, as
+  `"openai_api_key_env": "OPENAI_API_KEY"`. An absent key means there is none.
+- When it asks, `setup` says in one sentence what will leave the machine and where (a
+  description of each screen or logo, sent to OpenAI) and that each image is a paid call.
+  Answering with a variable name is the consent, once per repository, and removing the key
+  from the config withdraws it. Nothing asks again per session or per image.
+- groundwork sets no cost limit of its own. Any spending limit lives in the OpenAI account.
+
+What the page shows:
+
+- With a key, the agent always generates an image for an interface screen and for logo
+  suggestions, through OpenAI's image API, and shows it on the page as an image file, the way
+  feature 0001 shows any image.
+- With a key, the generated image replaces the agent-written HTML mockup for a screen. Each
+  alternative shows one picture of the screen, not two.
+- Without a key, nothing is sent to OpenAI. The agent draws with what feature 0001's page
+  already renders: a screen as a static mockup in agent-written HTML, and a logo suggestion as
+  SVG the agent writes, both inside the isolated frame.
+- Diagrams are never sent to the image API. With a key or without one, a diagram is a
+  `mermaid` block, which is exact, costs nothing, sends nothing off the machine, and can be
+  copied as text into a PRD or an ADR.
+
+During a session:
+
 - With a key, the one line that announces the page (feature 0001) also says that images are
   generated through OpenAI with the named variable. Saying "no images" turns generation off
   for the rest of that session, and screens and logos are drawn as they are without a key.
   This is a notice, not a question: it protects whoever cloned the repository with the
-  variable already set. (ADR 0001)
-- groundwork sets no cost limit of its own. The sentence `setup` says when it asks for the
-  variable also says that each image is a paid call, and any spending limit lives in the
-  OpenAI account. (ADR 0001)
+  variable already set.
 - When a call fails, or the named variable is empty in the session, the agent says why in one
   line and draws that screen or logo as it does without a key. It does not call again for the
   rest of the session, since an exhausted quota or an empty variable would fail every time;
-  saying "use images" switches generation back on. (ADR 0001)
+  saying "use images" switches generation back on.
 - Generated images live with the interview's server and are gone when it stops, like the
   rest of the interview. When the person says to keep one, the agent copies it into
   `docs/groundwork/features/NNNN-slug/images/` and the PRD or ADR that records the decision
-  links to it. Only what was chosen enters the repository. (ADR 0001)
-- `docs/groundwork/config.json` stores the variable's name, never its value, as
-  `"openai_api_key_env": "OPENAI_API_KEY"`. An absent key means there is none. (ADR 0001)
-- With a key configured, the agent always generates an image for an interface screen and for
-  logo suggestions, through OpenAI's image API, and shows it on the page as an image file,
-  the way feature 0001 shows any image. (ADR 0001)
-- With a key, the generated image replaces the agent-written HTML mockup for a screen. Each
-  alternative shows one picture of the screen, not two. (ADR 0001)
-- Without a key, nothing is sent to OpenAI. The agent draws with what feature 0001's page
-  already renders: a screen as a static mockup in agent-written HTML, and a logo suggestion as
-  SVG the agent writes, both inside the isolated frame. (ADR 0001)
-- Diagrams are never sent to the image API. With a key or without one, a diagram is a
-  `mermaid` block, which is exact, costs nothing, sends nothing off the machine, and can be
-  copied as text into a PRD or an ADR. (ADR 0001)
+  links to it. Only what was chosen enters the repository.
 
-Still open, to settle before this feature goes to `to-issues`:
+How it is built:
 
-- Who makes the call. Feature 0001 requires that the agent's side be a shell command that
-  names no runtime.
+- The call is made by a command of the same Python file that serves feature 0001's page,
+  using only the standard library. It reads the key from the named variable inside its own
+  process, so the key never appears on a command line, and it registers the image with the
+  page. The agent's side stays a shell command that names no runtime, and no prerequisite is
+  added: images only appear on the page, which already needs `python3`.
+- The tests exercise that command against a stand-in for the OpenAI API, never the real one,
+  and assert that the key is not passed on a command line.
 
 ## Out of scope
 
