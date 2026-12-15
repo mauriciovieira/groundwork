@@ -53,6 +53,11 @@ session; draw as without a key for that question only and call again on the next
 repeats the wait when the quota is gone; or stop and ask, which interrupts the interview for
 one image.
 
+For what happens to generated images, three answers were weighed: they vanish with the
+interview unless the person says to keep one; every one is kept in the feature's directory,
+which piles binary files into the repository and becomes the second record feature 0001
+rules out; or every one vanishes and the person saves a logo from the browser by hand.
+
 ## Decision
 The agent generates images through OpenAI's image API.
 
@@ -69,6 +74,10 @@ spending limit, if wanted, is set in the OpenAI account.
 When a call fails, or the named variable is empty, the agent says why in one line, draws as
 it does without a key, and stops calling for the rest of the session. "use images" switches
 generation back on, the same pattern feature 0001 uses when no browser loads the page.
+
+Generated images vanish with the interview's server. When the person says to keep one, the
+agent copies it into `docs/groundwork/features/NNNN-slug/images/`, and the PRD or ADR that
+records the decision links to it.
 
 With a key, the agent always generates an image for an interface screen (a mockup or
 wireframe) and for logo suggestions, and for a screen the image replaces the HTML mockup
@@ -95,6 +104,10 @@ Diagrams are never generated through the API. With a key or without one they sta
 - A passing network failure costs the rest of the session's images unless the person says
   "use images". That is accepted in exchange for never repeating a failure that will not
   clear by itself.
+- A kept image is a binary file in the repository. Only chosen ones are kept, so the
+  repository grows by what was decided, not by every alternative shown.
+- An image the person did not ask to keep is gone once the server stops, even if they wanted
+  it later.
 - A raster logo is a suggestion, not a finished asset: a chosen one would still need drawing
   as a vector.
 - Without a key, nothing new is built: the frame already exists. A logo the agent draws by

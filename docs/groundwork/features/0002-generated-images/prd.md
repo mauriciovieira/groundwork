@@ -50,6 +50,10 @@ beyond logos was not mentioned when the provider was chosen.
   line and draws that screen or logo as it does without a key. It does not call again for the
   rest of the session, since an exhausted quota or an empty variable would fail every time;
   saying "use images" switches generation back on. (ADR 0001)
+- Generated images live with the interview's server and are gone when it stops, like the
+  rest of the interview. When the person says to keep one, the agent copies it into
+  `docs/groundwork/features/NNNN-slug/images/` and the PRD or ADR that records the decision
+  links to it. Only what was chosen enters the repository. (ADR 0001)
 - `docs/groundwork/config.json` stores the variable's name, never its value, as
   `"openai_api_key_env": "OPENAI_API_KEY"`. An absent key means there is none. (ADR 0001)
 - With a key configured, the agent always generates an image for an interface screen and for
@@ -66,8 +70,6 @@ beyond logos was not mentioned when the provider was chosen.
 
 Still open, to settle before this feature goes to `to-issues`:
 
-- Where generated files live, and whether a chosen logo outlives the interview. Feature
-  0001's "No second record" applies to the interview, not obviously to a logo someone picks.
 - Who makes the call. Feature 0001 requires that the agent's side be a shell command that
   names no runtime.
 
