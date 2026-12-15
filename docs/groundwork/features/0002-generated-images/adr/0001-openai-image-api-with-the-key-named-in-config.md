@@ -29,6 +29,11 @@ Without a key, Mermaid draws neither a screen nor a logo. Three answers were wei
 agent draws both with what the page already renders, screens only with no logo suggestions,
 or text only.
 
+With a key, three answers were weighed for screens: the generated image always replaces the
+HTML mockup; both side by side, the HTML carrying exact labels the image may get wrong, at
+more tokens and time per question; or HTML by default with an image only when the look
+matters, which leaves that call to the agent and goes against "always".
+
 ## Decision
 The agent generates images through OpenAI's image API.
 
@@ -36,7 +41,8 @@ The agent generates images through OpenAI's image API.
 say there is none. The project config stores that name and never the value.
 
 With a key, the agent always generates an image for an interface screen (a mockup or
-wireframe) and for logo suggestions. Without a key, nothing is sent: the agent draws a screen
+wireframe) and for logo suggestions, and for a screen the image replaces the HTML mockup
+instead of sitting beside it. Without a key, nothing is sent: the agent draws a screen
 as a static mockup in its own HTML and a logo suggestion as SVG it writes, both inside the
 isolated frame from feature 0001.
 
@@ -49,6 +55,8 @@ Diagrams are never generated through the API. With a key or without one they sta
 - With a key, every screen or logo question is a paid call that sends a description of the
   project to OpenAI. Consent and a cost limit are open in the PRD.
 - Generating takes time the person waits through, once per alternative shown as an image.
+- With a key, the exact text on a screen (labels, field names) is only as right as the image
+  model draws it. There is no HTML beside it to check against.
 - A raster logo is a suggestion, not a finished asset: a chosen one would still need drawing
   as a vector.
 - Without a key, nothing new is built: the frame already exists. A logo the agent draws by

@@ -39,6 +39,8 @@ beyond logos was not mentioned when the provider was chosen.
 - With a key configured, the agent always generates an image for an interface screen and for
   logo suggestions, through OpenAI's image API, and shows it on the page as an image file,
   the way feature 0001 shows any image. (ADR 0001)
+- With a key, the generated image replaces the agent-written HTML mockup for a screen. Each
+  alternative shows one picture of the screen, not two. (ADR 0001)
 - Without a key, nothing is sent to OpenAI. The agent draws with what feature 0001's page
   already renders: a screen as a static mockup in agent-written HTML, and a logo suggestion as
   SVG the agent writes, both inside the isolated frame. (ADR 0001)
@@ -48,8 +50,6 @@ beyond logos was not mentioned when the provider was chosen.
 
 Still open, to settle before this feature goes to `to-issues`:
 
-- With a key, whether agent-written HTML still appears for screens, or the generated image
-  always replaces it.
 - Consent. With a key, a description of the project leaves the machine on every such
   question.
 - A cost limit, if any.
