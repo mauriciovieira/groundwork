@@ -1,0 +1,241 @@
+# Visual interview tests for tests/run.sh. Sourced, not executed.
+#
+# These start the real server and drive it through the agent's command and over
+# HTTP, the way the page does. Every protection from feature 0001's ADR 0004 is
+# also run against a copy of the server with that protection removed, and the
+# copy has to fail: a guard nobody has seen fail is not known to guard anything.
+
+group "Visual interview"
+
+IV_DIR=skills/_runtime/interview
+# Ports far from the default, so a real interview on this machine is left alone.
+IV_BASE=43333
+
+iv_tmp=$(mktemp -d "${TMPDIR:-/tmp}/iv-tests.XXXXXX")
+iv_pids=""
+iv_cleanup() {
+  # Every server the tests start keeps its session directory under iv_tmp.
+  # A server may have ended itself already, and run.sh has set -e: a failed kill must not end the suite.
+  for f in "$iv_tmp"/groundwork-interview-*/server.json; do
+    [ -f "$f" ] && kill "$(jq -r .pid "$f")" 2>/dev/null || :
+  done
+  for p in $iv_pids; do kill "$p" 2>/dev/null || :; done
+  rm -rf "$iv_tmp"
+  return 0
+}
+trap iv_cleanup EXIT
+
+# iv_start <interview.py> <first port>: start a server, print its session dir.
+# It runs in a command substitution, so it records nothing in this shell;
+# TMPDIR is what lets the cleanup above find the server anyway.
+iv_start() {
+  TMPDIR="$iv_tmp" GROUNDWORK_INTERVIEW_FIRST_PORT=$2 python3 -I "$1" start | jq -r .dir
+}
+iv_port() { jq -r .port "$1/server.json"; }
+iv_base_url() { printf 'http://127.0.0.1:%s' "$(iv_port "$1")"; }
+iv_page_url() { printf '%s/%s/' "$(iv_base_url "$1")" "$(jq -r .secret "$1/server.json")"; }
+iv_code() { curl -s --noproxy '*' -o /dev/null -w '%{http_code}' "$@"; }
+
+# Every address listening on a port, as the operating system reports it.
+iv_listeners() {
+  if command -v ss >/dev/null 2>&1; then
+    ss -Hltn "sport = :$1" | awk '{print $4}'
+  elif command -v lsof >/dev/null 2>&1; then
+    lsof -nP -iTCP:"$1" -sTCP:LISTEN 2>/dev/null | awk 'NR>1 {print $9}'
+  else
+    echo "no-tool"
+  fi
+}
+
+# The checks below return a status instead of recording a result, so the same
+# check runs against the real server and against a copy with its guard removed.
+iv_refuses_without_secret() {
+  base=$(iv_base_url "$1")
+  [ "$(iv_code "$base/")" = 403 ] && [ "$(iv_code "$base/not-the-secret/")" = 403 ] \
+    && [ "$(iv_code "$base/not-the-secret/api/state")" = 403 ]
+}
+iv_refuses_foreign_host() {
+  [ "$(iv_code -H "Host: attacker.example:$(iv_port "$1")" "$(iv_page_url "$1")")" = 403 ]
+}
+iv_listens_on_loopback_only() {
+  [ "$(iv_listeners "$(iv_port "$1")" | sort -u)" = "127.0.0.1:$(iv_port "$1")" ]
+}
+
+# iv_guard_bites <guard> <check> <perl edit>: a copy of the server with the
+# guarded line edited must fail <check>.
+iv_guard_bites() {
+  m="$iv_tmp/mutant-$1"
+  cp -R "$IV_DIR" "$m"
+  perl -i -ne "$3" "$m/interview.py"
+  if cmp -s "$IV_DIR/interview.py" "$m/interview.py"; then
+    fail "no line is tagged guard:$1, so removing it changed nothing"
+    return 0
+  fi
+  md=$(iv_start "$m/interview.py" $((IV_BASE + 50))) || { fail "the server without its $1 guard did not start"; return 0; }
+  if "$2" "$md"; then
+    fail "removing the $1 guard is not caught: $2 still passes"
+  else
+    pass "removing the $1 guard makes $2 fail"
+  fi
+  python3 -I "$m/interview.py" end --dir "$md" >/dev/null 2>&1 || true
+}
+
+if ! command -v python3 >/dev/null 2>&1; then
+  printf '  SKIP python3 is not installed, so the visual interview was not tested\n'
+elif ! command -v curl >/dev/null 2>&1; then
+  printf '  SKIP curl is not installed, so the visual interview was not tested\n'
+else
+  IV_PY="$IV_DIR/interview.py"
+  D=$(iv_start "$IV_PY" "$IV_BASE") || D=""
+
+  if [ -z "$D" ] || [ ! -f "$D/server.json" ]; then
+    fail "the interview server starts and records where it listens"
+  else
+    pass "the interview server starts and records where it listens"
+    PAGE=$(iv_page_url "$D")
+
+    if [ "$(stat -c '%a' "$D" 2>/dev/null || stat -f '%Lp' "$D")" = 700 ]; then
+      pass "the session directory is private to its owner"
+    else
+      fail "the session directory can be read by other users"
+    fi
+
+    # ------------------------------------------------ one question, one answer
+    q='{"skill":"survey","body":"Which one?","multiple":false,
+        "options":[{"id":"a","label":"Alpha"},{"id":"b","label":"Beta"}]}'
+    n=$(printf '%s' "$q" | python3 -I "$IV_PY" post --dir "$D" | jq -r .n)
+    if [ "$n" = 1 ]; then pass "posting a question returns its number"
+    else fail "posting a question returned '$n', expected 1"; fi
+
+    shown=$(curl -s --noproxy '*' "${PAGE}api/state" | jq -r '.questions[0].body')
+    if [ "$shown" = "Which one?" ]; then pass "the page's state carries the posted question"
+    else fail "the page's state shows '$shown'"; fi
+
+    code=$(iv_code -X POST -H 'Content-Type: application/json' \
+      -d '{"n":1,"choices":["b"],"notes":{"b":"closer"},"text":"because"}' "${PAGE}api/answer")
+    if [ "$code" = 200 ]; then pass "the page can answer the question"
+    else fail "answering from the page returned $code"; fi
+
+    got=$(python3 -I "$IV_PY" wait --dir "$D" -n 1 -t 5 \
+      | jq -c '[.choices, .notes.b, .text, .source]' 2>/dev/null || true)
+    if [ "$got" = '[["b"],"closer","because","page"]' ]; then
+      pass "the wait command prints the answer the page sent"
+    else
+      fail "the wait command printed '$got'"
+    fi
+
+    code=$(iv_code -X POST -H 'Content-Type: application/json' \
+      -d '{"n":1,"choices":["a","b"],"notes":{},"text":""}' "${PAGE}api/answer")
+    if [ "$code" = 400 ] || [ "$code" = 409 ]; then
+      pass "two choices on a single-choice question are refused"
+    else
+      fail "two choices on a single-choice question returned $code"
+    fi
+
+    # ------------------------------------------------------------ protections
+    if iv_refuses_without_secret "$D"; then pass "a request without the session secret is refused"
+    else fail "a request without the session secret was served"; fi
+
+    if iv_refuses_foreign_host "$D"; then pass "a request naming another host is refused"
+    else fail "a request naming another host was served"; fi
+
+    if [ "$(iv_code "$PAGE")" = 200 ] && [ "$(iv_code "${PAGE}page.js")" = 200 ]; then
+      pass "the page and its script are served with the secret"
+    else
+      fail "the page or its script is refused even with the secret"
+    fi
+
+    # --path-as-is: curl would otherwise resolve the ".." itself and never send it.
+    if [ "$(iv_code --path-as-is "${PAGE}../interview.py")" = 404 ] \
+       && [ "$(iv_code "${PAGE}..%2finterview.py")" = 404 ] \
+       && [ "$(iv_code "${PAGE}interview.py")" = 404 ] && [ "$(iv_code "${PAGE}server.json")" = 404 ]; then
+      pass "nothing but the page and its API is served"
+    else
+      fail "a path outside the page and its API was served"
+    fi
+
+    if [ "$(iv_listeners "$(iv_port "$D")")" = no-tool ]; then
+      printf '  SKIP neither ss nor lsof is installed, so the listening address was not observed\n'
+    elif iv_listens_on_loopback_only "$D"; then
+      pass "the operating system shows the server on loopback only"
+    else
+      fail "the server listens beyond loopback" "$(iv_listeners "$(iv_port "$D")")"
+    fi
+
+    headers=$(curl -s --noproxy '*' -D - -o /dev/null "$PAGE")
+    if printf '%s' "$headers" | grep -qi "^content-security-policy: default-src 'none'" \
+       && printf '%s' "$headers" | grep -qi '^referrer-policy: no-referrer'; then
+      pass "the page is served with a strict content policy and no referrer"
+    else
+      fail "the page lacks its content policy or referrer policy"
+    fi
+
+    # ------------------------------------------------------------------ ports
+    # The next free port, not necessarily the next number: a port a recent run
+    # closed can still be held by the operating system for a short while.
+    D2=$(iv_start "$IV_PY" "$(iv_port "$D")") || D2=""
+    if [ -n "$D2" ] && [ "$(iv_port "$D2")" -gt "$(iv_port "$D")" ]; then
+      pass "a second session takes the next free port"
+    else
+      fail "a second session did not move past port $(iv_port "$D")"
+    fi
+    [ -n "$D2" ] && { python3 -I "$IV_PY" end --dir "$D2" >/dev/null || true; }
+
+    # A listener on every interface holding the port, with address reuse on:
+    # with Python's default, macOS still lets the server bind loopback beside it.
+    taken=$((IV_BASE + 20))
+    python3 -I -c 'import socket, sys, time
+s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+s.bind(("", int(sys.argv[1]))); s.listen(); time.sleep(30)' "$taken" &
+    iv_pids="$iv_pids $!"
+    i=0; while [ -z "$(iv_listeners "$taken")" ] && [ $i -lt 50 ]; do i=$((i + 1)); sleep 0.1; done
+    D3=$(iv_start "$IV_PY" "$taken") || D3=""
+    if [ -n "$D3" ] && [ "$(iv_port "$D3")" != "$taken" ]; then
+      pass "the server never shares a port another program holds"
+    else
+      fail "the server bound port $taken beside another listener"
+    fi
+    [ -n "$D3" ] && { python3 -I "$IV_PY" end --dir "$D3" >/dev/null || true; }
+    for p in $iv_pids; do kill "$p" 2>/dev/null; wait "$p" 2>/dev/null || true; done
+    iv_pids=""
+
+    D4=$(iv_start "$IV_PY" "") || D4=""
+    p4=$( [ -n "$D4" ] && iv_port "$D4" || echo 0)
+    if [ "$p4" -ge 33333 ] && [ "$p4" -lt 33433 ]; then
+      pass "by default the server tries port 33333 first"
+    else
+      fail "by default the server took port $p4"
+    fi
+    [ -n "$D4" ] && { python3 -I "$IV_PY" end --dir "$D4" >/dev/null || true; }
+
+    # --------------------------------------------------- guards that must bite
+    iv_guard_bites secret iv_refuses_without_secret '/guard:secret/ or print'
+    iv_guard_bites host iv_refuses_foreign_host '/guard:host/ or print'
+    iv_guard_bites loopback iv_listens_on_loopback_only 's/127\.0\.0\.1/0.0.0.0/ if /guard:loopback/; print'
+
+    # -------------------------------------------------------------------- end
+    python3 -I "$IV_PY" end --dir "$D" >/dev/null || true
+    if [ "$(curl -s --noproxy '*' "${PAGE}api/state" | jq -r .over)" = true ]; then
+      pass "after the end, the page is told the interview is over"
+    else
+      fail "after the end, the page is not told the interview is over"
+    fi
+    i=0; while [ -d "$D" ] && [ $i -lt 60 ]; do i=$((i + 1)); sleep 0.1; done
+    if [ ! -d "$D" ] && [ "$(iv_code "$PAGE")" = 000 ]; then
+      pass "the ended server stops and leaves nothing behind"
+    else
+      fail "the ended server is still running or left its directory"
+    fi
+  fi
+
+  # ------------------------------------------------------------- the page
+  css="$IV_DIR/page.css"
+  if grep -q 'font: 20px' "$css" && grep -q 'max-width: 70ch' "$css" \
+     && grep -q 'color-scheme: light dark' "$css"; then
+    pass "the page sets 20px text, lines of about 70 characters, and follows light or dark"
+  else
+    fail "the page's typography is not the standard the PRD fixes"
+  fi
+  check_empty "the page loads no font" \
+    "$(grep -n '@font-face\|@import\|url(' "$css" 2>&1 || true)"
+fi

@@ -511,4 +511,6 @@ else
   fail "verify claims build runs --sync, and build never does"
 fi
 
+. tests/interview.sh
+
 report
