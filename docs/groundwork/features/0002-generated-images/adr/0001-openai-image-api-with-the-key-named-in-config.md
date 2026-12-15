@@ -25,6 +25,10 @@ but each one is a paid call, its labels can come out wrong, and the result is a 
 rather than text the Markdown record can hold. Keeping them as Mermaid gives an exact
 diagram, at no cost, that sends nothing off the machine.
 
+Without a key, Mermaid draws neither a screen nor a logo. Three answers were weighed: the
+agent draws both with what the page already renders, screens only with no logo suggestions,
+or text only.
+
 ## Decision
 The agent generates images through OpenAI's image API.
 
@@ -32,8 +36,9 @@ The agent generates images through OpenAI's image API.
 say there is none. The project config stores that name and never the value.
 
 With a key, the agent always generates an image for an interface screen (a mockup or
-wireframe) and for logo suggestions. Without a key, nothing is sent and the agent falls back
-on what feature 0001's page already renders, Mermaid among it.
+wireframe) and for logo suggestions. Without a key, nothing is sent: the agent draws a screen
+as a static mockup in its own HTML and a logo suggestion as SVG it writes, both inside the
+isolated frame from feature 0001.
 
 Diagrams are never generated through the API. With a key or without one they stay as
 `mermaid` blocks, so feature 0001's diagram decisions hold unchanged.
@@ -46,6 +51,10 @@ Diagrams are never generated through the API. With a key or without one they sta
 - Generating takes time the person waits through, once per alternative shown as an image.
 - A raster logo is a suggestion, not a finished asset: a chosen one would still need drawing
   as a vector.
+- Without a key, nothing new is built: the frame already exists. A logo the agent draws by
+  hand will look plainer than a generated one.
+- That a static SVG displays inside the isolated frame, which runs no script, is checked
+  during build. Nobody has tried it yet.
 - Adding another provider is a new decision.
 - Model names, endpoints and output formats are checked against OpenAI's documentation during
   build, not taken from the research above:
