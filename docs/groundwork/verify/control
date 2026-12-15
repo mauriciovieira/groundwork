@@ -42,6 +42,7 @@ Options:
   --help      this text
 
 Run `drive all` to sweep every skill in the order features/README.md defines.
+`drive visual-interview` drives the interview server from the install instead of a skill.
 USAGE
 }
 
@@ -89,6 +90,43 @@ resolve_skill() {
   echo "ok"
 }
 
+# Drive the visual interview from the installed copy: start a server, ask one question,
+# answer it the way the page does, and end it. Prints one line per observation and never
+# prints the session secret, so the output can be pasted into an issue.
+drive_interview() {
+  py="$INSTALL_DIR/_runtime/interview/interview.py"
+  [ -f "$py" ] || { echo "not installed: _runtime/interview/interview.py"; return 1; }
+  for tool in python3 curl; do
+    command -v "$tool" >/dev/null || { echo "not verifiable: $tool is not installed"; return 1; }
+  done
+  d=$(python3 -I "$py" start | jq -r .dir) && [ -f "$d/server.json" ] \
+    || { echo "the server did not start"; return 1; }
+  port=$(jq -r .port "$d/server.json")
+  page="http://127.0.0.1:$port/$(jq -r .secret "$d/server.json")/"
+  code() { curl -s --noproxy '*' -o /dev/null -w '%{http_code}' "$@"; }
+  bad=0
+  see() { if [ "$2" = "$3" ]; then echo "  ok    $1"; else echo "  WRONG $1: got '$2', expected '$3'"; bad=1; fi; }
+
+  if command -v ss >/dev/null; then at=$(ss -Hltn "sport = :$port" | awk '{print $4}')
+  else at=$(lsof -nP -iTCP:"$port" -sTCP:LISTEN 2>/dev/null | awk 'NR>1 {print $9}'); fi
+  see "started on loopback port $port" "$at" "127.0.0.1:$port"
+  see "a request without the secret is refused" "$(code "http://127.0.0.1:$port/")" 403
+  see "the page is served with the secret" "$(code "$page")" 200
+  n=$(printf '%s' '{"skill":"verify","body":"Does this reach the page?","multiple":false,"options":[{"id":"y","label":"Yes"},{"id":"n","label":"No"}]}' \
+    | python3 -I "$py" post --dir "$d" | jq -r .n)
+  see "the posted question is question 1" "$n" 1
+  see "the page's state carries it" "$(curl -s --noproxy '*' "${page}api/state" | jq -r '.questions[0].body')" "Does this reach the page?"
+  see "the page's answer is accepted" "$(code -X POST -H 'Content-Type: application/json' \
+    -d '{"n":1,"choices":["y"],"notes":{"y":"seen"},"text":"from control"}' "${page}api/answer")" 200
+  see "the wait command prints that answer" \
+    "$(python3 -I "$py" wait --dir "$d" -n 1 -t 5 | jq -c '[.choices, .notes.y, .text, .source]')" '[["y"],"seen","from control","page"]'
+  python3 -I "$py" end --dir "$d" >/dev/null
+  see "after the end the page is told it is over" "$(curl -s --noproxy '*' "${page}api/state" | jq -r .over)" true
+  i=0; while [ -d "$d" ] && [ $i -lt 60 ]; do i=$((i + 1)); sleep 0.1; done
+  see "the server stops and removes its directory" "$([ -d "$d" ] && echo present || echo gone)" gone
+  [ "$bad" -eq 0 ] && echo "ok"
+}
+
 case "$CMD" in
   launch)
     if [ "$DRY_RUN" -eq 1 ]; then echo "would install $ROOT/skills into $INSTALL_DIR"; exit 0; fi
@@ -117,6 +155,11 @@ case "$CMD" in
   drive)
     [ -n "$ARG" ] || die "drive needs a skill" "./control drive <skill>" "./control drive all"
     [ -d "$INSTALL_DIR" ] || die "nothing launched" "an install to drive" "./control launch"
+    if [ "$ARG" = visual-interview ]; then
+      out=$(drive_interview) || { printf '%s\n' "$out"; die "the visual interview did not behave" "every observation ok"; }
+      if [ "$JSON" -eq 1 ]; then printf '{"feature":"visual-interview","result":"ok"}\n'; else printf '%s\n' "$out"; fi
+      exit 0
+    fi
     if [ "$ARG" = all ]; then names=$(skill_names); else names=$ARG; fi
     bad=0
     for n in $names; do

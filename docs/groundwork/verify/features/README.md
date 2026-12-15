@@ -11,6 +11,7 @@ other result meaningless, so a sweep that fails on it should stop rather than ca
 
 1. [Installing the skills](0001-installing-the-skills.md)
 2. [Loading and following a skill](0002-loading-a-skill.md)
+3. [The visual interview](0003-visual-interview.md)
 
 ## Conventions
 
