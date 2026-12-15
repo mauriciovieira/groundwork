@@ -34,6 +34,10 @@ beyond logos was not mentioned when the provider was chosen.
 
 - `setup` asks for the name of the environment variable that holds the OpenAI API key (for
   example `OPENAI_API_KEY`), or lets the person say there is none. (ADR 0001)
+- When it asks, `setup` says in one sentence what will leave the machine and where: a
+  description of each screen or logo, sent to OpenAI. Answering with a variable name is the
+  consent, once per repository, and removing the key from the config withdraws it. Nothing
+  asks again per session or per image. (ADR 0001)
 - `docs/groundwork/config.json` stores the variable's name, never its value, as
   `"openai_api_key_env": "OPENAI_API_KEY"`. An absent key means there is none. (ADR 0001)
 - With a key configured, the agent always generates an image for an interface screen and for
@@ -50,8 +54,6 @@ beyond logos was not mentioned when the provider was chosen.
 
 Still open, to settle before this feature goes to `to-issues`:
 
-- Consent. With a key, a description of the project leaves the machine on every such
-  question.
 - A cost limit, if any.
 - What the agent does when the call fails with a key present, or when the named variable is
   empty in the session.

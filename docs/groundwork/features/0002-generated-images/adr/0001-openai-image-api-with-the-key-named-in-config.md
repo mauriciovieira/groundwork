@@ -34,11 +34,17 @@ HTML mockup; both side by side, the HTML carrying exact labels the image may get
 more tokens and time per question; or HTML by default with an image only when the look
 matters, which leaves that call to the agent and goes against "always".
 
+For consent, three answers were weighed: the answer given to `setup`, once per repository;
+a confirmation once per session, safer where several people share a repository but one more
+question every time; or a confirmation per image, which goes against "always".
+
 ## Decision
 The agent generates images through OpenAI's image API.
 
 `setup` asks for the name of the environment variable that holds the key, or lets the person
-say there is none. The project config stores that name and never the value.
+say there is none. The project config stores that name and never the value. When it asks,
+`setup` says in one sentence what will leave the machine and where, and answering with a
+name is the consent for that repository. Removing the key from the config withdraws it.
 
 With a key, the agent always generates an image for an interface screen (a mockup or
 wireframe) and for logo suggestions, and for a screen the image replaces the HTML mockup
@@ -53,7 +59,10 @@ Diagrams are never generated through the API. With a key or without one they sta
 - No secret enters the repository. The session that runs the interview must have the named
   variable set.
 - With a key, every screen or logo question is a paid call that sends a description of the
-  project to OpenAI. Consent and a cost limit are open in the PRD.
+  project to OpenAI. A cost limit is open in the PRD.
+- Consent belongs to the repository, not to the person. Whoever clones a repository whose
+  config names a variable, and has that variable set, sends descriptions to OpenAI without
+  being asked.
 - Generating takes time the person waits through, once per alternative shown as an image.
 - With a key, the exact text on a screen (labels, field names) is only as right as the image
   model draws it. There is no HTML beside it to check against.
