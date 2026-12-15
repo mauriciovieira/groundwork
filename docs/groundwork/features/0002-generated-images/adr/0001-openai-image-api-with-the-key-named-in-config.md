@@ -44,6 +44,10 @@ page, with a way to turn images off for the session; accepting it as is; or keep
 variable's name in a local file outside version control, which is per person but goes
 against keeping the name in the project's config.
 
+For cost, three answers were weighed: no limit in groundwork, leaving it to the OpenAI
+account; a cap on images per session in the config; or an estimated cost shown before each
+generation, which depends on a price list groundwork would have to keep current.
+
 ## Decision
 The agent generates images through OpenAI's image API.
 
@@ -53,6 +57,9 @@ say there is none. The project config stores that name and never the value. When
 name is the consent for that repository. Removing the key from the config withdraws it.
 Every session that will generate images says so in the line that announces the page, naming
 OpenAI and the variable, and "no images" turns generation off for that session.
+
+groundwork sets no cost limit. `setup`'s sentence says that each image is a paid call, and a
+spending limit, if wanted, is set in the OpenAI account.
 
 With a key, the agent always generates an image for an interface screen (a mockup or
 wireframe) and for logo suggestions, and for a screen the image replaces the HTML mockup
@@ -67,7 +74,9 @@ Diagrams are never generated through the API. With a key or without one they sta
 - No secret enters the repository. The session that runs the interview must have the named
   variable set.
 - With a key, every screen or logo question is a paid call that sends a description of the
-  project to OpenAI. A cost limit is open in the PRD.
+  project to OpenAI. Four screen alternatives are four calls.
+- Nothing in groundwork stops spending. Whether the OpenAI account's budget blocks calls or
+  only alerts was not checked; if it only alerts, nothing stops spending at all.
 - Consent belongs to the repository, not to the person. Whoever clones a repository whose
   config names a variable, and has that variable set, is told by the opening line rather
   than asked, and can turn images off for the session before the first one is generated.

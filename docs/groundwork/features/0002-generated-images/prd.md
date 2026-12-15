@@ -43,6 +43,9 @@ beyond logos was not mentioned when the provider was chosen.
   for the rest of that session, and screens and logos are drawn as they are without a key.
   This is a notice, not a question: it protects whoever cloned the repository with the
   variable already set. (ADR 0001)
+- groundwork sets no cost limit of its own. The sentence `setup` says when it asks for the
+  variable also says that each image is a paid call, and any spending limit lives in the
+  OpenAI account. (ADR 0001)
 - `docs/groundwork/config.json` stores the variable's name, never its value, as
   `"openai_api_key_env": "OPENAI_API_KEY"`. An absent key means there is none. (ADR 0001)
 - With a key configured, the agent always generates an image for an interface screen and for
@@ -59,7 +62,6 @@ beyond logos was not mentioned when the provider was chosen.
 
 Still open, to settle before this feature goes to `to-issues`:
 
-- A cost limit, if any.
 - What the agent does when the call fails with a key present, or when the named variable is
   empty in the session.
 - Where generated files live, and whether a chosen logo outlives the interview. Feature
