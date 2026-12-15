@@ -23,8 +23,8 @@ When the project has an OpenAI key configured, the agent always generates an ima
 - **Logo suggestions.**
 
 During the survey of feature 0001 the person also wanted visual direction (style, mood,
-identity) and schemes and diagrams. Whether diagrams go to the image API or stay as Mermaid
-is open; visual direction beyond logos was not mentioned when the provider was chosen.
+identity) and schemes and diagrams. Diagrams stay as Mermaid, key or not. Visual direction
+beyond logos was not mentioned when the provider was chosen.
 
 ## Non-goals
 
@@ -41,10 +41,12 @@ is open; visual direction beyond logos was not mentioned when the provider was c
   the way feature 0001 shows any image. (ADR 0001)
 - Without a key, nothing is sent to OpenAI and the agent falls back on what feature 0001's
   page already renders, Mermaid among it. (ADR 0001)
+- Diagrams are never sent to the image API. With a key or without one, a diagram is a
+  `mermaid` block, which is exact, costs nothing, sends nothing off the machine, and can be
+  copied as text into a PRD or an ADR. (ADR 0001)
 
 Still open, to settle before this feature goes to `to-issues`:
 
-- With a key, whether diagrams go to the image API or stay as Mermaid.
 - Without a key, what shows a screen or a logo, since Mermaid draws neither. And whether
   agent-written HTML is still used for screens when there is a key.
 - Consent. With a key, a description of the project leaves the machine on every such

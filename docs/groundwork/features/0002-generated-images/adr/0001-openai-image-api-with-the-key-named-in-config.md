@@ -20,6 +20,11 @@ was not checked.
 
 The person narrowed the choice to OpenAI.
 
+For diagrams, two answers were weighed. Generating them through the API gives a richer look,
+but each one is a paid call, its labels can come out wrong, and the result is a picture
+rather than text the Markdown record can hold. Keeping them as Mermaid gives an exact
+diagram, at no cost, that sends nothing off the machine.
+
 ## Decision
 The agent generates images through OpenAI's image API.
 
@@ -29,6 +34,9 @@ say there is none. The project config stores that name and never the value.
 With a key, the agent always generates an image for an interface screen (a mockup or
 wireframe) and for logo suggestions. Without a key, nothing is sent and the agent falls back
 on what feature 0001's page already renders, Mermaid among it.
+
+Diagrams are never generated through the API. With a key or without one they stay as
+`mermaid` blocks, so feature 0001's diagram decisions hold unchanged.
 
 ## Consequences
 - No secret enters the repository. The session that runs the interview must have the named
