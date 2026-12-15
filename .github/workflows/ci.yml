@@ -21,6 +21,10 @@ jobs:
         run: |
           command -v jq >/dev/null || { echo "jq is required"; exit 1; }
           command -v perl >/dev/null || { echo "perl is required"; exit 1; }
+          # The visual interview's tests skip without these; in CI that would
+          # hide every check on the server, so their absence is a failure here.
+          command -v python3 >/dev/null || { echo "python3 is required"; exit 1; }
+          command -v curl >/dev/null || { echo "curl is required"; exit 1; }
 
       - name: Structural tests
         run: ./tests/run.sh
