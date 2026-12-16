@@ -19,7 +19,9 @@ answers back. One file, standard library only, Python 3.8 or newer.
     interview.py end --dir DIR             end the interview; the page says it is over
     interview.py image --dir DIR --file F  show an image file on the page; print {"url"}
     interview.py generate --dir DIR        generate an image from the prompt on stdin through
-                                           OpenAI, then show it like image; print {"url"}
+                                           OpenAI, then show it like image; print {"url"}; exit 6
+                                           with {"status": "unavailable", "reason"} when the call
+                                           fails or the key variable is empty, with nothing shown
 
 A question is {"skill", "body", "html", "multiple", "options": [{"id", "label", "html"}]}; both
 "html" are optional text, carried as is. An answer is
@@ -59,6 +61,7 @@ import argparse
 import base64
 import errno
 import hmac
+import http.client
 import http.server
 import json
 import os
@@ -101,8 +104,9 @@ IMAGE_NAME = re.compile(r"[0-9a-f]{16}\.(png|jpeg|webp|gif)")
 IMAGE_MODEL = "gpt-image-2.6-flare"
 OPENAI_API = "https://api.openai.com/v1"
 
-# Exit statuses the agent reads: nothing yet, the server is gone, the question was already answered.
-WAITING, GONE, TAKEN = 3, 4, 5
+# Exit statuses the agent reads: nothing yet, the server is gone, the question was already
+# answered, image generation cannot be had (a failed call, or a key variable that is empty).
+WAITING, GONE, TAKEN, UNAVAILABLE = 3, 4, 5, 6
 
 
 class State:
@@ -523,6 +527,12 @@ def cmd_image(args):
     show_image(args.dir, data)
 
 
+def unavailable(reason, key="") -> NoReturn:
+    """Say in one line why no image can be had, and stop with the status the agent reads."""
+    reason = " ".join(reason.split())
+    emit({"status": "unavailable", "reason": reason.replace(key, "[key]") if key else reason}, UNAVAILABLE)
+
+
 def cmd_generate(args):
     prompt = sys.stdin.read().strip()
     if not prompt:
@@ -536,7 +546,7 @@ def cmd_generate(args):
         sys.exit("no image key: docs/groundwork/config.json names no openai_api_key_env")
     key = os.environ.get(var)
     if not key:
-        sys.exit("no image key: the variable %s is empty" % var)
+        unavailable("no image key: the variable %s is empty" % var)
     # The tests point this at a stand-in; anything but loopback would send the key elsewhere.
     base = os.environ.get("GROUNDWORK_OPENAI_BASE_URL", "")
     if not base.startswith("http://127.0.0.1:"):
@@ -553,9 +563,14 @@ def cmd_generate(args):
             reason = json.loads(e.read())["error"]["message"]
         except (ValueError, KeyError, TypeError):
             reason = "HTTP %d" % e.code
-        sys.exit("image generation failed: " + reason)
-    except (urllib.error.URLError, OSError, ValueError, KeyError, IndexError, TypeError) as e:
-        sys.exit("image generation failed: %s" % e)
+        if e.code == 401:  # the message of a refused key can quote part of it
+            reason = "the key was refused (HTTP 401)"
+        unavailable("image generation failed: " + reason, key)
+    except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError, KeyError,
+            IndexError, TypeError) as e:
+        unavailable("image generation failed: %s" % e, key)
+    if image_type(data) is None:
+        unavailable("image generation failed: the answer was not an image")
     show_image(args.dir, data)
 
 

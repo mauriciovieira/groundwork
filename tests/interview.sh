@@ -258,10 +258,13 @@ else
     fi
 
     # A stand-in for OpenAI's image API on loopback: it logs each request and answers
-    # with the same PNG, base64-encoded the way the real API returns it.
+    # with the same PNG, base64-encoded the way the real API returns it. While the file
+    # api.mode exists it answers from it instead: "bad" is a 200 that is not an image, and
+    # "401 text" is the message of a 401 error, and anything else the message of a 429.
     api_log="$iv_tmp/api.log"; : > "$api_log"
+    api_mode="$iv_tmp/api.mode"
     api_port=$((IV_BASE + 30))
-    python3 -I -c 'import base64, http.server, json, sys
+    python3 -I -c 'import base64, http.server, json, os, sys
 png = base64.b64encode(open(sys.argv[2], "rb").read()).decode()
 class H(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -269,21 +272,30 @@ class H(http.server.BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         with open(sys.argv[3], "a") as f:
             f.write(json.dumps({"path": self.path, "auth": self.headers.get("Authorization"), "body": body}) + "\n")
-        out = json.dumps({"data": [{"b64_json": png}]}).encode()
-        self.send_response(200)
+        code, data = 200, {"data": [{"b64_json": png}]}
+        if os.path.exists(sys.argv[4]):
+            mode = open(sys.argv[4]).read().strip()
+            if mode == "bad":
+                data = {"data": [{"b64_json": base64.b64encode(b"not an image").decode()}]}
+            else:
+                code = 401 if mode.startswith("401 ") else 429
+                data = {"error": {"message": mode.replace("401 ", "", 1)}}
+        out = json.dumps(data).encode()
+        self.send_response(code)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(out)))
         self.end_headers()
         self.wfile.write(out)
-http.server.HTTPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()' "$api_port" "$png" "$api_log" &
+http.server.HTTPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()' "$api_port" "$png" "$api_log" "$api_mode" &
     iv_pids="$iv_pids $!"
     i=0; while [ -z "$(iv_listeners "$api_port")" ] && [ $i -lt 50 ]; do i=$((i + 1)); sleep 0.1; done
 
     # Each project is a directory with its own config, the way generate finds it.
     iv_project() { mkdir -p "$iv_tmp/$1/docs/groundwork" && printf '%s\n' "$2" > "$iv_tmp/$1/docs/groundwork/config.json"; }
+    # iv_generate <project> <key> [port]: generate against the stand-in, or against another port.
     iv_generate() {
       (cd "$iv_tmp/$1" && printf 'a login screen' | IV_TEST_IMAGE_KEY=$2 \
-        GROUNDWORK_OPENAI_BASE_URL="http://127.0.0.1:$api_port" python3 -I "$ROOT/$IV_PY" generate --dir "$D")
+        GROUNDWORK_OPENAI_BASE_URL="http://127.0.0.1:${3:-$api_port}" python3 -I "$ROOT/$IV_PY" generate --dir "$D")
     }
     ROOT=$(pwd)
     iv_project keyed '{"openai_api_key_env": "IV_TEST_IMAGE_KEY"}'
@@ -301,11 +313,73 @@ http.server.HTTPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()' "$ap
     fi
     iv_project unkeyed '{}'
     iv_project empty '{"openai_api_key_env": "IV_TEST_IMAGE_KEY"}'
-    if ! iv_generate unkeyed test-key-123 >/dev/null 2>&1 && ! iv_generate empty "" >/dev/null 2>&1 \
-       && [ "$(grep -c . "$api_log")" = 1 ]; then
-      pass "with no variable named, or an empty one, generate refuses without a connection"
+    rc=0; iv_generate unkeyed test-key-123 >/dev/null 2>&1 || rc=$?
+    if [ "$rc" != 0 ] && [ "$rc" != 6 ] && [ "$(grep -c . "$api_log")" = 1 ]; then
+      pass "with no variable named, generate refuses without a connection and without the unavailable status"
     else
-      fail "generate went ahead without a key the config names"
+      fail "generate with no variable named ended with status $rc"
+    fi
+
+    # What the agent reads when generation cannot be had: status 6 and one line on stdout,
+    # and nothing registered: a file is written only to be registered, so the count of files
+    # in the session's images must not move.
+    iv_images_seen() { ls "$D/images" | wc -l | tr -d ' '; }
+    before=$(iv_images_seen); asked=$(grep -c . "$api_log")
+    rc=0; out=$(iv_generate empty "" 2>/dev/null) || rc=$?
+    if [ "$rc" = 6 ] && [ "$(printf '%s\n' "$out" | wc -l | tr -d ' ')" = 1 ] \
+       && [ "$(printf '%s' "$out" | jq -r .status)" = unavailable ] \
+       && printf '%s' "$out" | jq -r .reason | grep -q 'IV_TEST_IMAGE_KEY is empty' \
+       && [ "$(grep -c . "$api_log")" = "$asked" ] && [ "$(iv_images_seen)" = "$before" ]; then
+      pass "with the variable named but empty, generate exits 6 with a one-line reason and opens no connection"
+    else
+      fail "generate with an empty variable ended with status $rc and '$out'"
+    fi
+    printf 'You exceeded your current quota, check your plan.\n' > "$api_mode"
+    rc=0; out=$(iv_generate keyed test-key-123 2>/dev/null) || rc=$?
+    if [ "$rc" = 6 ] && [ "$(printf '%s\n' "$out" | wc -l | tr -d ' ')" = 1 ] \
+       && [ "$(printf '%s' "$out" | jq -r .status)" = unavailable ] \
+       && printf '%s' "$out" | jq -r .reason | grep -q 'exceeded your current quota' \
+       && [ "$(grep -c . "$api_log")" = $((asked + 1)) ] && [ "$(iv_images_seen)" = "$before" ]; then
+      pass "when the API answers with an error, generate exits 6 with a one-line reason and registers nothing"
+    else
+      fail "generate against an API error ended with status $rc and '$out'"
+    fi
+    # An error message that repeats the key must not carry it into what the agent reads.
+    printf 'Incorrect key test-key-123 supplied\n' > "$api_mode"
+    rc=0; out=$(iv_generate keyed test-key-123 2>&1) || rc=$?
+    if [ "$rc" = 6 ] && ! printf '%s' "$out" | grep -q 'test-key-123'; then
+      pass "a reason that would repeat the key does not"
+    else
+      fail "generate printed the key in its reason: '$out'"
+    fi
+    printf '401 Incorrect API key provided: sk-****wxyz\n' > "$api_mode"
+    rc=0; out=$(iv_generate keyed test-key-123 2>&1) || rc=$?
+    if [ "$rc" = 6 ] && printf '%s' "$out" | grep -q 'refused' && ! printf '%s' "$out" | grep -q 'wxyz'; then
+      pass "a refused key is reported as refused, without the part of it the API echoes"
+    else
+      fail "generate against a refused key printed '$out'"
+    fi
+    printf 'bad\n' > "$api_mode"
+    rc=0; out=$(iv_generate keyed test-key-123 2>/dev/null) || rc=$?
+    if [ "$rc" = 6 ] && [ "$(printf '%s' "$out" | jq -r .status)" = unavailable ] && [ "$(iv_images_seen)" = "$before" ]; then
+      pass "an answer that is not an image is unavailable too, and registers nothing"
+    else
+      fail "generate against a non-image answer ended with status $rc and '$out'"
+    fi
+    rm -f "$api_mode"
+    # A port nothing listens on: the call itself fails.
+    rc=0; out=$(iv_generate keyed test-key-123 $((IV_BASE + 31)) 2>/dev/null) || rc=$?
+    if [ "$rc" = 6 ] && [ "$(printf '%s\n' "$out" | wc -l | tr -d ' ')" = 1 ] \
+       && [ "$(printf '%s' "$out" | jq -r .status)" = unavailable ] && [ "$(iv_images_seen)" = "$before" ]; then
+      pass "when the call cannot be made, generate exits 6 with a one-line reason and registers nothing"
+    else
+      fail "generate against a closed port ended with status $rc and '$out'"
+    fi
+    iv_generate keyed test-key-123 >/dev/null 2>&1 || true
+    if [ "$(iv_images_seen)" != "$before" ]; then
+      pass "generate works again once the API does, so a failure leaves nothing behind"
+    else
+      fail "generate did not work after the API recovered"
     fi
     check_empty "the generate command takes no argument that could carry a key" \
       "$(python3 -I "$IV_PY" generate --help | grep -i 'key\|token\|secret' || true)"
