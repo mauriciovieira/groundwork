@@ -149,7 +149,9 @@ group "Typography"
 # The glyphs are named by codepoint rather than pasted, so this file does not
 # trip its own check. -CSD is required: without it perl reads bytes and a
 # chr() above 255 can never match.
-GLYPHS=$(perl -CSD -ne '
+# glyph_scan <file>...: one "file:line: glyph" per banned glyph found.
+glyph_scan() {
+  perl -CSD -ne '
   my @bad = (
     [0x2014,"em dash"], [0x2013,"en dash"], [0x2011,"non-breaking hyphen"],
     [0x201C,"left curly quote"], [0x201D,"right curly quote"],
@@ -161,7 +163,9 @@ GLYPHS=$(perl -CSD -ne '
   for my $b (@bad) {
     print "$ARGV:$.: $b->[1]\n" if index($_, chr($b->[0])) >= 0;
   }
-' $(tracked_text) 2>/dev/null || true)
+' "$@" 2>/dev/null || true
+}
+GLYPHS=$(glyph_scan $(tracked_text))
 check_empty "no banned punctuation glyphs in tracked files" "$GLYPHS"
 
 # --------------------------------------------------------------------- README
