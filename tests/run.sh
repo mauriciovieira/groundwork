@@ -230,10 +230,14 @@ cap=$(awk '/^## 4\. /{n=1} n && /^## [^4]/{exit} n' skills/_runtime/RUNTIMES.md)
 missing=""
 for phrase in '## 4. Show an interview on a page' '**Degraded path:**' \
   'a single confirmation stays in the conversation' '"visual_interview": false' '"ask me here"' \
-  'use the page' 'the closing goes to the page'; do
+  'use the page' 'the closing goes to the page' \
+  'say in one line that the questions are on a page at that URL' \
+  'Also write the question in full in the' '`loaded --dir <dir> -t 30`' \
+  'Wait about 30 minutes in all' 'post the recap, and ask the pending question again' \
+  'History on the page is read-only' 'To change an earlier answer the person says so'; do
   printf '%s' "$cap" | grep -qF -- "$phrase" || missing="$missing [$phrase]"
 done
-check_empty "RUNTIMES.md describes the page as capability 4, its boundary and its off switches" "$missing"
+check_empty "RUNTIMES.md describes the page as capability 4, its boundary, its off switches, the mirrored question, the browser and wait limits, the restart and read-only history" "$missing"
 if grep -q '^Four capabilities' skills/_runtime/RUNTIMES.md; then
   pass "RUNTIMES.md counts four capabilities"
 else
