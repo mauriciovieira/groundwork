@@ -245,7 +245,14 @@ else
     # The PNG signature is all the type check reads.
     png="$iv_tmp/pixel.png"
     printf '\211PNG\r\n\032\nrest' > "$png"
-    url=$(python3 -I "$IV_PY" image --dir "$D" --file "$png" | jq -r .url)
+    shown=$(python3 -I "$IV_PY" image --dir "$D" --file "$png")
+    url=$(printf '%s' "$shown" | jq -r .url)
+    kept_path=$(printf '%s' "$shown" | jq -r .path)
+    if [ -f "$kept_path" ] && cmp -s "$kept_path" "$png" && [ "$(dirname "$kept_path")" = "$D/images" ]; then
+      pass "the image command prints the path of the file it wrote, in the session's images"
+    else
+      fail "the image command printed path '$kept_path' for '$shown'"
+    fi
     if [ -n "$url" ] && curl -s --noproxy '*' "$PAGE$url" | cmp -s - "$png"; then
       pass "an image file the agent registers is served to the page"
     else
@@ -299,7 +306,14 @@ http.server.HTTPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()' "$ap
     }
     ROOT=$(pwd)
     iv_project keyed '{"openai_api_key_env": "IV_TEST_IMAGE_KEY"}'
-    url=$(iv_generate keyed test-key-123 | jq -r .url)
+    made=$(iv_generate keyed test-key-123)
+    url=$(printf '%s' "$made" | jq -r .url)
+    made_path=$(printf '%s' "$made" | jq -r .path)
+    if [ -f "$made_path" ] && cmp -s "$made_path" "$png" && [ "$(dirname "$made_path")" = "$D/images" ]; then
+      pass "the generate command prints the path of the file it wrote, in the session's images"
+    else
+      fail "the generate command printed path '$made_path' for '$made'"
+    fi
     if [ -n "$url" ] && [ "$url" != null ] && curl -s --noproxy '*' "$PAGE$url" | cmp -s - "$png"; then
       pass "generate writes the image the API returned and the page serves it"
     else
@@ -443,6 +457,11 @@ s.bind(("", int(sys.argv[1]))); s.listen(); time.sleep(30)' "$taken" &
     i=0; while [ -d "$D" ] && [ $i -lt 60 ]; do i=$((i + 1)); sleep 0.1; done
     if [ ! -d "$D" ] && [ "$(iv_code "$PAGE")" = 000 ]; then
       pass "the ended server stops and leaves nothing behind"
+      if [ ! -e "$kept_path" ] && [ ! -e "$made_path" ]; then
+        pass "the files the image and generate commands wrote are gone after the end"
+      else
+        fail "an image file survived the end of the interview"
+      fi
     else
       fail "the ended server is still running or left its directory"
     fi

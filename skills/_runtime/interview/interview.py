@@ -17,9 +17,9 @@ answers back. One file, standard library only, Python 3.8 or newer.
                                            exit 3 with {"loaded": false} if none has in S seconds
                                            (default 0: only look)
     interview.py end --dir DIR             end the interview; the page says it is over
-    interview.py image --dir DIR --file F  show an image file on the page; print {"url"}
+    interview.py image --dir DIR --file F  show an image file on the page; print {"url", "path"}
     interview.py generate --dir DIR        generate an image from the prompt on stdin through
-                                           OpenAI, then show it like image; print {"url"}; exit 6
+                                           OpenAI, then show it like image; print {"url", "path"}; exit 6
                                            with {"status": "unavailable", "reason"} when the call
                                            fails or the key variable is empty, with nothing shown
 
@@ -53,6 +53,8 @@ made for this session (feature 0001, ADR 0004). Nothing is written to disk but t
 directory (server.json and the images shown), and the directory is removed when the server stops.
 
 An image is put in Markdown as ![what it shows](URL), with the URL the command printed. The
+command also prints "path", the file it wrote inside the session directory: copy that file to
+keep the image, since the directory and the file are removed when the server stops. The
 server serves only images registered this way. generate reads the OpenAI key from the
 environment variable that docs/groundwork/config.json names in "openai_api_key_env"
 (feature 0002, ADR 0001); the key is never an argument.
@@ -510,12 +512,13 @@ def show_image(d, data):
     images = os.path.join(d, "images")
     os.makedirs(images, mode=0o700, exist_ok=True)
     name = "%s.%s" % (secrets.token_hex(8), kind)
-    with open(os.path.join(images, name), "wb") as f:
+    path = os.path.abspath(os.path.join(images, name))
+    with open(path, "wb") as f:
         f.write(data)
     code, body = call(d, "POST", "api/image", {"name": name})
     if code != 200:
         sys.exit(body.get("error", "the image was refused"))
-    emit(body)
+    emit(dict(body, path=path))
 
 
 def cmd_image(args):
