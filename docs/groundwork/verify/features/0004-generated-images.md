@@ -1,7 +1,8 @@
 # Generated images
 
-With an OpenAI key named in the config, a screen offered in an interview is shown on the page
-as an image generated through OpenAI's image API, in place of an HTML mockup.
+With an OpenAI key named in the config, a screen or a logo suggestion offered in an interview
+is shown on the page as an image generated through OpenAI's image API, in place of an HTML
+mockup. Without one, a screen is a static HTML mockup and a logo is SVG the agent writes.
 
 ## What exists today
 
@@ -28,8 +29,9 @@ session, and does not call again until the person says "use images".
 ## How a person gets here
 
 `setup` proposes `OPENAI_API_KEY` when it is set, and the person confirms; otherwise it asks
-for the variable's name or "none". The skills are not wired to the page yet, so today the
-agent runs the commands by hand during an interview.
+for the variable's name or "none", and says each image is a paid call. During an interview
+on the page the agent runs `generate` itself, following "Mockups and images in an interview"
+in `skills/_runtime/RUNTIMES.md`, and "no images" turns it off for the session.
 
 ## How an agent drives it
 

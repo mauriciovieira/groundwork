@@ -5,7 +5,8 @@ to the agent.
 
 ## What exists today
 
-A server and its page, not yet used by any skill. The agent starts a server, posts one
+A server and its page, where every skill that interviews asks its questions by default
+(capability 4 in `skills/_runtime/RUNTIMES.md`). The agent starts a server, posts one
 question at a time, and waits for the answer. The page shows the question with its
 alternatives (one or several, as the agent declared), a note per alternative and a free-text
 field, and sends the answer back. Ending the interview tells the page it is over, and the
@@ -57,7 +58,15 @@ start its path with a secret made for that session; anything else is refused.
 
 ## How a person gets here
 
-Not yet through a skill. By hand, from an install:
+Through any skill that interviews: `survey`, `triage`, `verify`,
+`improve-codebase-architecture`, `brainstorm`, `setup`, `inception`, and the present-and-quiz
+step of `to-issues`. The agent opens the page, says in one line where it is and that "ask me
+here" keeps the questions in the conversation, and also writes each question in full in the
+conversation. One page carries across hand-offs within a session, with a divider per skill.
+`"visual_interview": false` in `docs/groundwork/config.json` turns the page off for the
+repository; an absent key means on.
+
+By hand, from an install:
 
 ```
 python3 _runtime/interview/interview.py start
