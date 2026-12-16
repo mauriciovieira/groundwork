@@ -1,7 +1,8 @@
 "use strict";
 // The interview page. A question's body is Markdown, rendered with raw HTML switched off, so
 // any tag the agent sends shows as text; everything else the agent sent is put on the page as
-// text, never as markup. Every request is relative, so it carries the session secret that
+// text, never as markup. The one exception is the "html" of a question or an alternative, which
+// is shown in a sandboxed frame, apart from the page. Every request is relative, so it carries the session secret that
 // starts this page's path.
 
 const history = document.getElementById("history");
@@ -27,6 +28,14 @@ function markdown(text) {
     a.rel = "noopener noreferrer";
   }
   return box;
+}
+
+// Agent-written HTML goes into a frame and nowhere else (feature 0001, ADR 0002). An empty
+// sandbox attribute takes away script, forms, popups and the page's origin, so what is in the
+// frame cannot reach this page or its API; it never becomes part of this page's own document.
+function frame(html, label) {
+  if (typeof html !== "string") return null;
+  return el("iframe", { class: "frame", sandbox: "", srcdoc: html, title: label }); // guard:sandbox
 }
 
 // A mermaid block becomes a diagram once the library has loaded. Offline, or when a
@@ -76,6 +85,7 @@ function renderAnswered(q) {
   return el("section", {},
     divider(q),
     markdown(q.body),
+    frame(q.html, "Mockup for the question"),
     list,
     a.text ? el("p", { text: a.text }) : null,
     el("p", { class: "quiet", text: "Answered " + (WHERE[a.source] || a.source) + "." }));
@@ -85,6 +95,7 @@ function renderForm(q) {
   const type = q.multiple ? "checkbox" : "radio";
   const body = markdown(q.body);
   body.id = "q-body";
+  const mockup = frame(q.html, "Mockup for the question");
   const heading = divider(q);
   const fieldset = el("fieldset", { "aria-labelledby": "q-body" });
   if (q.options.length) {
@@ -96,6 +107,7 @@ function renderForm(q) {
       el("label", { for: id },
         el("input", { type, name: "choice", value: o.id, id }),
         el("span", { text: o.label })),
+      frame(o.html, "Mockup of " + o.label),
       el("details", {},
         el("summary", { text: "Add a note to this alternative" }),
         el("textarea", { "data-note": o.id, rows: "2", "aria-label": "Note on " + o.label }))));
@@ -104,6 +116,7 @@ function renderForm(q) {
   const form = el("form", { "aria-labelledby": "q-body" },
     heading,
     body,
+    mockup,
     fieldset,
     el("label", { class: "free", for: "free", text: "Anything else (optional)" }),
     el("textarea", { id: "free", rows: "5" }),

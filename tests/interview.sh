@@ -79,13 +79,36 @@ iv_refuses_unregistered() {
     && [ "$(iv_code "${page}images/0123456789abcdef.png")" = 404 ]
 }
 
-# iv_guard_bites <guard> <check> <perl edit>: a copy of the server with the
-# guarded line edited must fail <check>.
+# Agent-written HTML lives in a frame with an empty sandbox (feature 0001, ADR 0002), and that
+# is what keeps it from running script or answering for the person. The check reads the page
+# the server serves: every line that makes a frame also sets an empty sandbox, there is a
+# frame at all, nothing in the page or its script names an allow- token, and the page's own
+# markup holds no frame.
+iv_frames_sandboxed() {
+  iv_js=$(curl -s --noproxy '*' "$(iv_page_url "$1")page.js")
+  iv_pg=$(curl -s --noproxy '*' "$(iv_page_url "$1")")
+  iv_fr=$(printf '%s\n' "$iv_js" | grep -v '^[[:space:]]*//' | grep 'iframe' || true)
+  [ -n "$iv_fr" ] && [ -z "$(printf '%s\n' "$iv_fr" | grep -v 'sandbox: ""' || true)" ] \
+    && ! printf '%s\n%s\n' "$iv_js" "$iv_pg" | grep -q 'allow-' \
+    && ! printf '%s' "$iv_pg" | grep -qi 'iframe'
+}
+# The page's response lets no inline script run and no script come from anywhere but this server
+# and the one pinned diagram file: no inline, no eval, no data: or blob:, and nothing loosened
+# for a frame.
+iv_csp_blocks_inline_script() {
+  iv_csp=$(curl -s --noproxy '*' -D - -o /dev/null "$(iv_page_url "$1")" | grep -i '^content-security-policy:' || true)
+  printf '%s' "$iv_csp" | grep -qi "default-src 'none'" \
+    && printf '%s' "$iv_csp" | grep -qi "script-src 'self' https://" \
+    && ! printf '%s' "$iv_csp" | grep -qi "script-src[^;]*unsafe-\|script-src[^;]*data:\|script-src[^;]*blob:\|script-src-\|frame-src\|child-src"
+}
+
+# iv_guard_bites <guard> <check> <perl edit> [file]: a copy of the server with the guarded
+# line of that file (interview.py unless another is named) edited must fail <check>.
 iv_guard_bites() {
   m="$iv_tmp/mutant-$1"
   cp -R "$IV_DIR" "$m"
-  perl -i -ne "$3" "$m/interview.py"
-  if cmp -s "$IV_DIR/interview.py" "$m/interview.py"; then
+  perl -i -ne "$3" "$m/${4:-interview.py}"
+  if cmp -s "$IV_DIR/${4:-interview.py}" "$m/${4:-interview.py}"; then
     fail "no line is tagged guard:$1, so removing it changed nothing"
     return 0
   fi
@@ -196,6 +219,20 @@ else
     else
       fail "the content policy's scripts are '$script_src'"
     fi
+
+    if iv_csp_blocks_inline_script "$D"; then
+      pass "the page's response carries a content policy that allows no inline script"
+    else
+      fail "the page's content policy allows inline script or loosens it for a frame"
+    fi
+    if iv_frames_sandboxed "$D"; then
+      pass "the page makes frames only with an empty sandbox, and its markup holds none"
+    else
+      fail "the page makes a frame without an empty sandbox, or names an allow- token"
+    fi
+    # HTML the agent sent is only ever handed to the frame: the one place the page reads those fields.
+    js_html=$(grep -n '\.html\b' "$IV_DIR/page.js" | grep -v 'frame(' || true)
+    check_empty "the page reads agent HTML only to hand it to a frame" "$js_html"
 
     lib="$IV_DIR/vendor/markdown-it.umd.min.js"
     if [ -f "$lib" ] && curl -s --noproxy '*' "${PAGE}vendor/markdown-it.umd.min.js" | cmp -s - "$lib"; then
@@ -318,6 +355,9 @@ s.bind(("", int(sys.argv[1]))); s.listen(); time.sleep(30)' "$taken" &
     iv_guard_bites host iv_refuses_foreign_host '/guard:host/ or print'
     iv_guard_bites loopback iv_listens_on_loopback_only 's/127\.0\.0\.1/0.0.0.0/ if /guard:loopback/; print'
     iv_guard_bites registry iv_refuses_unregistered '/guard:registry/ or print'
+    iv_guard_bites sandbox iv_frames_sandboxed 's/sandbox: "",? ?// if /guard:sandbox/; print' page.js
+    iv_guard_bites sandbox-loosened iv_frames_sandboxed 's/sandbox: ""/sandbox: "allow-scripts"/ if /guard:sandbox/; print' page.js
+    iv_guard_bites csp iv_csp_blocks_inline_script "s/script-src 'self'/script-src 'unsafe-inline' 'self'/ if /guard:csp/; print"
 
     # -------------------------------------------------------------------- end
     python3 -I "$IV_PY" end --dir "$D" >/dev/null || true

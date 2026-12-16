@@ -39,6 +39,13 @@ passed the Host and secret checks: the agent's commands, and an open tab, whose 
 of api/state is its check-in. A request that is refused never counts. "loaded" turns true when the
 page itself is served to such a request, and the state carries it.
 
+Agent-written HTML (a question's "html" and an alternative's) is shown by the page only in a frame
+with an empty sandbox and nothing else (feature 0001, ADR 0002): no script, no forms, no
+popups, no access to the page or its API. The frame also inherits the page's content policy, so
+it can load only what this server serves: images registered with image or generate, by the
+relative URL those commands print, and the page's own stylesheet rules inline. Inline SVG
+works; an image from a data: URL or another site does not. Mockups are static.
+
 The server listens on loopback only, and every request has to start its path with a secret
 made for this session (feature 0001, ADR 0004). Nothing is written to disk but the session
 directory (server.json and the images shown), and the directory is removed when the server stops.
@@ -85,7 +92,7 @@ MERMAID = "https://cdn.jsdelivr.net/npm/mermaid@12.4.1/dist/mermaid.min.js"
 # Inline styles are allowed because a mermaid diagram is an SVG that carries its own <style>.
 # Scripts stay limited to this server and the one pinned file, and with images and fonts
 # limited to this server, a style cannot send anything off the machine.
-CSP = ("default-src 'none'; script-src 'self' " + MERMAID + "; style-src 'self' 'unsafe-inline'; "
+CSP = ("default-src 'none'; script-src 'self' " + MERMAID + "; style-src 'self' 'unsafe-inline'; "  # guard:csp
        "connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; "
        "frame-ancestors 'none'")
 
