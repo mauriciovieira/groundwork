@@ -27,6 +27,17 @@ nobody was waiting, or exits 3. A wait that runs out of time exits 3 with
 `{"status": "waiting"}`, and one against a server that has stopped exits 4 with
 `{"status": "gone"}`.
 
+The agent can tell that a browser loaded the page from the server, not from the command that
+opened one: `loaded --dir DIR [-t SECONDS]` prints `{"loaded": true}` once the page has been
+served to an authenticated request, and otherwise exits 3 with `{"loaded": false}` after the
+seconds given (none by default, which only looks). A request without the secret or with a
+foreign host never counts.
+
+The server ends on its own after an hour with no contact, where contact is the agent's commands
+or an open tab, whose page asks the server for its state every second. A tab left open
+overnight therefore keeps it alive. `GROUNDWORK_INTERVIEW_IDLE_SECONDS` changes the hour; the
+tests use two seconds, and the limit in force is in the session's `server.json` as `idle`.
+
 A question's body is Markdown. Raw HTML inside it shows as text. A fenced `mermaid` block
 becomes a diagram, with its source one click away. The diagram library comes from a CDN at a
 pinned version with an integrity check; without the network a diagram shows as its source.
