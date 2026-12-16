@@ -6,20 +6,30 @@ answers back. One file, standard library only, Python 3.8 or newer.
     interview.py post --dir DIR            read a question as JSON on stdin; print {"n"}
     interview.py wait --dir DIR -n N -t S  print question N's answer; exit 3 if none in S seconds
     interview.py end --dir DIR             end the interview; the page says it is over
+    interview.py image --dir DIR --file F  show an image file on the page; print {"url"}
+    interview.py generate --dir DIR        generate an image from the prompt on stdin through
+                                           OpenAI, then show it like image; print {"url"}
 
 A question is {"skill", "body", "multiple", "options": [{"id", "label"}]}. An answer is
 {"choices": [ids], "notes": {id: text}, "text", "source"}.
 
 The server listens on loopback only, and every request has to start its path with a secret
 made for this session (feature 0001, ADR 0004). Nothing is written to disk but the session
-directory's server.json, and the directory is removed when the server stops.
+directory (server.json and the images shown), and the directory is removed when the server stops.
+
+An image is put in Markdown as ![what it shows](URL), with the URL the command printed. The
+server serves only images registered this way. generate reads the OpenAI key from the
+environment variable that docs/groundwork/config.json names in "openai_api_key_env"
+(feature 0002, ADR 0001); the key is never an argument.
 """
 import argparse
+import base64
 import errno
 import hmac
 import http.server
 import json
 import os
+import re
 import secrets
 import shutil
 import signal
@@ -52,6 +62,11 @@ CSP = ("default-src 'none'; script-src 'self' " + MERMAID + "; style-src 'self' 
        "connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; "
        "frame-ancestors 'none'")
 
+IMAGE_TYPES = {"png": "image/png", "jpeg": "image/jpeg", "webp": "image/webp", "gif": "image/gif"}
+IMAGE_NAME = re.compile(r"[0-9a-f]{16}\.(png|jpeg|webp|gif)")
+IMAGE_MODEL = "gpt-image-2.6-flare"
+OPENAI_API = "https://api.openai.com/v1"
+
 # Exit statuses the agent reads.
 WAITING, GONE = 3, 4
 
@@ -60,6 +75,7 @@ class State:
     def __init__(self):
         self.lock = threading.Lock()
         self.questions = []
+        self.images = set()
         self.over = False
 
     def snapshot(self):
@@ -161,6 +177,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
             with open(os.path.join(HERE, name), "rb") as f:
                 body = f.read()
             return self.send(200, body, ctype, [("Content-Security-Policy", CSP)])
+        if rest.startswith("images/"):
+            name = rest[len("images/"):]
+            if name not in self.server.state.images: return self.send(404, b"not found\n")  # guard:registry
+            path = os.path.join(self.server.dir, "images", name)
+            if not os.path.isfile(path):
+                return self.send(404, b"not found\n")
+            with open(path, "rb") as f:
+                body = f.read()
+            ctype = IMAGE_TYPES.get(name.rsplit(".", 1)[-1], "application/octet-stream")
+            return self.send(200, body, ctype, [("Content-Security-Policy", CSP)])
         if rest == "api/state":
             return self.send_json(200, self.server.state.snapshot())
         if rest == "api/answer":
@@ -206,6 +232,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
             code, standing = state.answer(q["n"], answer)
             return self.send_json(code, {"answer": standing})
 
+        if rest == "api/image":
+            name = data.get("name") if isinstance(data, dict) else None
+            # Only a file the agent's command already wrote into this session's images/.
+            if not (isinstance(name, str) and IMAGE_NAME.fullmatch(name)
+                    and os.path.isfile(os.path.join(self.server.dir, "images", name))):
+                return self.send_json(400, {"error": "no such image in this session"})
+            with state.lock:
+                state.images.add(name)
+            return self.send_json(200, {"url": "images/" + name})
+
         if rest == "api/end":
             with state.lock:
                 state.over = True
@@ -221,6 +257,7 @@ class Server(http.server.ThreadingHTTPServer):
     allow_reuse_address = False
     daemon_threads = True
     secret = ""
+    dir = ""
     state = State()
 
 
@@ -238,6 +275,7 @@ def serve(d):
     srv = bind()
     srv.secret = secrets.token_urlsafe(24)
     srv.state = State()
+    srv.dir = d
     signal.signal(signal.SIGTERM, lambda *_: threading.Thread(target=srv.shutdown).start())
     info = os.path.join(d, "server.json")
     fd = os.open(info + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
@@ -327,6 +365,81 @@ def cmd_wait(args):
         time.sleep(0.5)
 
 
+def image_type(data):
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "png"
+    if data.startswith(b"\xff\xd8\xff"):
+        return "jpeg"
+    if data.startswith(b"GIF8"):
+        return "gif"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "webp"
+    return None
+
+
+def show_image(d, data):
+    """Write image bytes into the session and register them with the page."""
+    kind = image_type(data)
+    if kind is None:
+        sys.exit("not a PNG, JPEG, WebP or GIF image")
+    if read_info(d) is None:
+        emit({"status": "gone"}, GONE)
+    images = os.path.join(d, "images")
+    os.makedirs(images, mode=0o700, exist_ok=True)
+    name = "%s.%s" % (secrets.token_hex(8), kind)
+    with open(os.path.join(images, name), "wb") as f:
+        f.write(data)
+    code, body = call(d, "POST", "api/image", {"name": name})
+    if code != 200:
+        sys.exit(body.get("error", "the image was refused"))
+    emit(body)
+
+
+def cmd_image(args):
+    try:
+        with open(args.file, "rb") as f:
+            data = f.read()
+    except OSError as e:
+        sys.exit("cannot read %s: %s" % (args.file, e.strerror))
+    show_image(args.dir, data)
+
+
+def cmd_generate(args):
+    prompt = sys.stdin.read().strip()
+    if not prompt:
+        sys.exit("the prompt is text on stdin")
+    try:
+        with open(os.path.join("docs", "groundwork", "config.json")) as f:
+            var = json.load(f).get("openai_api_key_env")
+    except (OSError, ValueError):
+        var = None
+    if not var:
+        sys.exit("no image key: docs/groundwork/config.json names no openai_api_key_env")
+    key = os.environ.get(var)
+    if not key:
+        sys.exit("no image key: the variable %s is empty" % var)
+    # The tests point this at a stand-in; anything but loopback would send the key elsewhere.
+    base = os.environ.get("GROUNDWORK_OPENAI_BASE_URL", "")
+    if not base.startswith("http://127.0.0.1:"):
+        base = OPENAI_API
+    req = urllib.request.Request(
+        base + "/images/generations", method="POST",
+        data=json.dumps({"model": IMAGE_MODEL, "prompt": prompt, "size": args.size, "n": 1}).encode(),
+        headers={"Content-Type": "application/json", "Authorization": "Bearer " + key})
+    try:
+        with urllib.request.urlopen(req, timeout=300) as r:
+            data = base64.b64decode(json.load(r)["data"][0]["b64_json"])
+    except urllib.error.HTTPError as e:
+        try:
+            reason = json.loads(e.read())["error"]["message"]
+        except (ValueError, KeyError, TypeError):
+            reason = "HTTP %d" % e.code
+        sys.exit("image generation failed: " + reason)
+    except (urllib.error.URLError, OSError, ValueError, KeyError, IndexError, TypeError) as e:
+        sys.exit("image generation failed: %s" % e)
+    show_image(args.dir, data)
+
+
 def cmd_end(args):
     call(args.dir, "POST", "api/end", {})
     emit({"over": True})
@@ -342,10 +455,17 @@ def main():
     w.add_argument("--dir", required=True)
     w.add_argument("-n", type=int, required=True)
     w.add_argument("-t", type=float, default=540)
+    i = sub.add_parser("image")
+    i.add_argument("--dir", required=True)
+    i.add_argument("--file", required=True)
+    g = sub.add_parser("generate")
+    g.add_argument("--dir", required=True)
+    g.add_argument("--size", default="1024x1024", help="WIDTHxHEIGHT, or auto")
     args = p.parse_args()
     if args.cmd == "serve":
         return serve(args.dir)
-    {"start": cmd_start, "post": cmd_post, "wait": cmd_wait, "end": cmd_end}[args.cmd](args)
+    {"start": cmd_start, "post": cmd_post, "wait": cmd_wait, "end": cmd_end,
+     "image": cmd_image, "generate": cmd_generate}[args.cmd](args)
 
 
 if __name__ == "__main__":

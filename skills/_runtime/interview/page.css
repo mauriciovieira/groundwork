@@ -41,3 +41,4 @@ button { padding: 0.4em 1.2em; cursor: pointer; }
 #history ul { margin: 0.3em 0; }
 .chosen { font-weight: 600; }
 .over { border: 2px solid CanvasText; padding: 0.8em 1em; }
+.body img { max-width: 100%; height: auto; }

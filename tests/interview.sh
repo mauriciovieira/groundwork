@@ -60,6 +60,16 @@ iv_refuses_foreign_host() {
 iv_listens_on_loopback_only() {
   [ "$(iv_listeners "$(iv_port "$1")" | sort -u)" = "127.0.0.1:$(iv_port "$1")" ]
 }
+# An image id nobody registered, a path that climbs out of images/, and a real file in
+# images/ that was never registered: all refused, with a valid secret.
+iv_refuses_unregistered() {
+  mkdir -p "$1/images" && printf 'x' > "$1/images/0123456789abcdef.png"
+  page=$(iv_page_url "$1")
+  [ "$(iv_code "${page}images/ffffffffffffffff.png")" = 404 ] \
+    && [ "$(iv_code --path-as-is "${page}images/../server.json")" = 404 ] \
+    && [ "$(iv_code "${page}images/..%2fserver.json")" = 404 ] \
+    && [ "$(iv_code "${page}images/0123456789abcdef.png")" = 404 ]
+}
 
 # iv_guard_bites <guard> <check> <perl edit>: a copy of the server with the
 # guarded line edited must fail <check>.
@@ -186,6 +196,77 @@ else
       fail "the vendored Markdown library is not served with the page"
     fi
 
+    # ----------------------------------------------------------------- images
+    # The PNG signature is all the type check reads.
+    png="$iv_tmp/pixel.png"
+    printf '\211PNG\r\n\032\nrest' > "$png"
+    url=$(python3 -I "$IV_PY" image --dir "$D" --file "$png" | jq -r .url)
+    if [ -n "$url" ] && curl -s --noproxy '*' "$PAGE$url" | cmp -s - "$png"; then
+      pass "an image file the agent registers is served to the page"
+    else
+      fail "a registered image is not served (url '$url')"
+    fi
+    if iv_refuses_unregistered "$D"; then
+      pass "an unknown image, a path out of the images, and an unregistered file are refused"
+    else
+      fail "the server serves an image nobody registered"
+    fi
+
+    # A stand-in for OpenAI's image API on loopback: it logs each request and answers
+    # with the same PNG, base64-encoded the way the real API returns it.
+    api_log="$iv_tmp/api.log"; : > "$api_log"
+    api_port=$((IV_BASE + 30))
+    python3 -I -c 'import base64, http.server, json, sys
+png = base64.b64encode(open(sys.argv[2], "rb").read()).decode()
+class H(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        with open(sys.argv[3], "a") as f:
+            f.write(json.dumps({"path": self.path, "auth": self.headers.get("Authorization"), "body": body}) + "\n")
+        out = json.dumps({"data": [{"b64_json": png}]}).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(out)))
+        self.end_headers()
+        self.wfile.write(out)
+http.server.HTTPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()' "$api_port" "$png" "$api_log" &
+    iv_pids="$iv_pids $!"
+    i=0; while [ -z "$(iv_listeners "$api_port")" ] && [ $i -lt 50 ]; do i=$((i + 1)); sleep 0.1; done
+
+    # Each project is a directory with its own config, the way generate finds it.
+    iv_project() { mkdir -p "$iv_tmp/$1/docs/groundwork" && printf '%s\n' "$2" > "$iv_tmp/$1/docs/groundwork/config.json"; }
+    iv_generate() {
+      (cd "$iv_tmp/$1" && printf 'a login screen' | IV_TEST_IMAGE_KEY=$2 \
+        GROUNDWORK_OPENAI_BASE_URL="http://127.0.0.1:$api_port" python3 -I "$ROOT/$IV_PY" generate --dir "$D")
+    }
+    ROOT=$(pwd)
+    iv_project keyed '{"openai_api_key_env": "IV_TEST_IMAGE_KEY"}'
+    url=$(iv_generate keyed test-key-123 | jq -r .url)
+    if [ -n "$url" ] && [ "$url" != null ] && curl -s --noproxy '*' "$PAGE$url" | cmp -s - "$png"; then
+      pass "generate writes the image the API returned and the page serves it"
+    else
+      fail "generate did not put the API's image on the page (url '$url')"
+    fi
+    sent=$(jq -c '[.path, .auth, .body.prompt, .body.n]' "$api_log" 2>/dev/null || true)
+    if [ "$sent" = '["/images/generations","Bearer test-key-123","a login screen",1]' ]; then
+      pass "generate sends one request carrying the key from the variable the config names"
+    else
+      fail "generate sent '$sent'"
+    fi
+    iv_project unkeyed '{}'
+    iv_project empty '{"openai_api_key_env": "IV_TEST_IMAGE_KEY"}'
+    if ! iv_generate unkeyed test-key-123 >/dev/null 2>&1 && ! iv_generate empty "" >/dev/null 2>&1 \
+       && [ "$(grep -c . "$api_log")" = 1 ]; then
+      pass "with no variable named, or an empty one, generate refuses without a connection"
+    else
+      fail "generate went ahead without a key the config names"
+    fi
+    check_empty "the generate command takes no argument that could carry a key" \
+      "$(python3 -I "$IV_PY" generate --help | grep -i 'key\|token\|secret' || true)"
+    for p in $iv_pids; do kill "$p" 2>/dev/null; wait "$p" 2>/dev/null || true; done
+    iv_pids=""
+
     # ------------------------------------------------------------------ ports
     # The next free port, not necessarily the next number: a port a recent run
     # closed can still be held by the operating system for a short while.
@@ -228,6 +309,7 @@ s.bind(("", int(sys.argv[1]))); s.listen(); time.sleep(30)' "$taken" &
     iv_guard_bites secret iv_refuses_without_secret '/guard:secret/ or print'
     iv_guard_bites host iv_refuses_foreign_host '/guard:host/ or print'
     iv_guard_bites loopback iv_listens_on_loopback_only 's/127\.0\.0\.1/0.0.0.0/ if /guard:loopback/; print'
+    iv_guard_bites registry iv_refuses_unregistered '/guard:registry/ or print'
 
     # -------------------------------------------------------------------- end
     python3 -I "$IV_PY" end --dir "$D" >/dev/null || true
