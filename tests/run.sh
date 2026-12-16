@@ -202,6 +202,16 @@ if grep -q 'OpenAI' skills/setup/SKILL.md && grep -q 'paid call' skills/setup/SK
 else
   fail "setup does not tell the person where images go and that each one is paid"
 fi
+imgs=$(awk '/^## Mockups and images in an interview/{n=1; next} n && /^## /{exit} n' skills/_runtime/RUNTIMES.md | tr '\n' ' ' | tr -s ' ')
+missing=""
+for phrase in '"html"' 'empty sandbox' 'Mockups are static' \
+  'An image inside the HTML must be one registered' \
+  'a logo suggestion is a generated image' 'a logo suggestion is SVG the agent writes' \
+  'exits 6' '"use images"' '"no images"' 'for the rest of the session' \
+  'docs/groundwork/features/NNNN-slug/images/' 'copy `path`'; do
+  printf '%s' "$imgs" | grep -qF -- "$phrase" || missing="$missing [$phrase]"
+done
+check_empty "RUNTIMES.md says how to send HTML, show logos, fall back when generation fails, and keep an image" "$missing"
 if grep -q 'a screen is a generated image' skills/_runtime/RUNTIMES.md \
    && grep -q 'a screen is a static HTML mockup' skills/_runtime/RUNTIMES.md \
    && grep -q 'Diagrams stay `mermaid`' skills/_runtime/RUNTIMES.md; then

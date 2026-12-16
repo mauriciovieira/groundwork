@@ -121,28 +121,48 @@ applies.
 describes. It is always correct: when the runtime cannot run a shell command, when
 `python3` is unavailable, when the page is turned off, or when no browser loads it.
 
-## Images in an interview
+## Mockups and images in an interview
 
-When an interview on the page offers a screen as an alternative (a mockup or wireframe of an
-interface), how it is drawn depends on `openai_api_key_env` in `docs/groundwork/config.json`
-(feature 0002):
+**Agent-written HTML.** A question, and any of its alternatives, may carry `"html"` beside its
+Markdown: a mockup of a screen, a layout, or a side-by-side comparison, shown as the thing
+itself rather than described. The page shows it only inside a frame with an empty sandbox,
+apart from the page. Mockups are static: script, forms and popups do not work there, and
+nothing in the frame can reach the page or answer for the person. Inline `<style>` and inline
+SVG work. An image inside the HTML must be one registered with `image` or `generate`, referenced
+by the relative URL the command printed (`<img src="images/<name>.png">`); a `data:` URL or an
+image from another site does not load.
+
+**Screens and logos** are drawn according to `openai_api_key_env` in
+`docs/groundwork/config.json` (feature 0002):
 
 - **With a key** (the field names a variable that is set): a screen is a generated image,
-  and it replaces the HTML mockup rather than sitting beside it. Pipe a prompt that describes
-  the screen to `python3 skills/_runtime/interview/interview.py generate --dir <dir>` (add
-  `--size 1024x1536` for a phone screen). It prints `{"url": ...}`; put the image in the
+  and it replaces the HTML mockup rather than sitting beside it; a logo suggestion is a
+  generated image too. Pipe a prompt that describes it to
+  `python3 skills/_runtime/interview/interview.py generate --dir <dir>` (add
+  `--size 1024x1536` for a phone screen). It prints `{"url", "path"}`; put the image in the
   question's Markdown as `![what it shows](<url>)`. The command reads the key from the
   variable itself: never pass the key, print it, or put it in a prompt.
-- **Without a key**: a screen is a static HTML mockup in the page's isolated frame, and
-  nothing leaves the machine.
+- **Without a key**: a screen is a static HTML mockup in the frame (`"html"`), and a logo
+  suggestion is SVG the agent writes, inline in that HTML. Nothing leaves the machine.
 - Diagrams stay `mermaid` blocks with a key or without one. They never go to the image API.
 
 With a key, the one line that announces the page also says that images are generated through
 OpenAI with the named variable, and that saying "no images" turns that off for the session.
 
+**When generation fails.** `generate` exits 6 and prints
+`{"status": "unavailable", "reason"}` when the call fails or the named variable is empty, and
+shows nothing. Say the reason in one line, draw that screen or logo as you would without a
+key, and do not call `generate` again for the rest of the session, until the person says
+"use images". Saying "no images" turns generation off for the session the same way. Exit 1
+means the config names no variable, which is the same as having no key.
+
+**Keeping an image.** Images vanish when the server ends. When the person says to keep one,
+copy `path` from what the command printed into `docs/groundwork/features/NNNN-slug/images/`
+before the page ends, and link it from the PRD or ADR that records the decision.
+
 To show an image file that already exists, `interview.py image --dir <dir> --file <path>`
-registers it and prints its URL the same way. The page serves only images registered like
-this.
+registers it and prints its URL and path the same way. The page serves only images
+registered like this.
 
 ## Distribution
 
