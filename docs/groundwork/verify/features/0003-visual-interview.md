@@ -11,6 +11,14 @@ alternatives (one or several, as the agent declared), a note per alternative and
 field, and sends the answer back. Ending the interview tells the page it is over, and the
 server then stops and removes its session directory.
 
+The page keeps the interview's history, held by the server, so reloading the tab brings it
+back. History is read-only: an answered question cannot be answered again (the second answer
+is refused). A divider with the skill's name appears where the skill changes, and the first
+thing on a page that starts from scratch can be a recap, written to it with the `recap`
+command before the first question and refused after. `start --dir DIR` against a live session
+prints that same server with `"fresh": false`; a missing or dead DIR starts a new one with
+`"fresh": true`.
+
 A question's body is Markdown. Raw HTML inside it shows as text. A fenced `mermaid` block
 becomes a diagram, with its source one click away. The diagram library comes from a CDN at a
 pinned version with an integrity check; without the network a diagram shows as its source.
