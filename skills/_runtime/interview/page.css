@@ -13,7 +13,15 @@ button, input, textarea { font: inherit; color: inherit; }
 textarea { width: 100%; box-sizing: border-box; padding: 0.5em; }
 :focus-visible { outline: 3px solid Highlight; outline-offset: 2px; }
 
-.body { white-space: pre-wrap; font-size: 1.15em; line-height: 1.45; margin: 0 0 1em; }
+.body { font-size: 1.15em; line-height: 1.45; margin: 0 0 1em; }
+.body > :first-child { margin-top: 0; }
+code, pre { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.85em; }
+pre { overflow-x: auto; padding: 0.6em; background: color-mix(in srgb, CanvasText 6%, transparent); }
+table { border-collapse: collapse; }
+th, td { border: 1px solid color-mix(in srgb, CanvasText 25%, transparent); padding: 0.2em 0.5em; }
+.diagram { margin: 1em 0; }
+.diagram svg { max-width: 100%; height: auto; }
+.diagram summary { font-size: 0.75em; opacity: 0.75; cursor: pointer; }
 .quiet { opacity: 0.65; }
 fieldset { border: 0; padding: 0; margin: 0 0 1.5em; }
 legend { padding: 0; }

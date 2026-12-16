@@ -1,10 +1,13 @@
 "use strict";
-// The interview page. Everything the agent sent is put on the page as text, never as markup.
-// Every request is relative, so it carries the session secret that starts this page's path.
+// The interview page. A question's body is Markdown, rendered with raw HTML switched off, so
+// any tag the agent sends shows as text; everything else the agent sent is put on the page as
+// text, never as markup. Every request is relative, so it carries the session secret that
+// starts this page's path.
 
 const history = document.getElementById("history");
 const current = document.getElementById("current");
 let shown = "";
+const md = window.markdownit({ html: false });
 
 function el(tag, attrs, ...children) {
   const node = document.createElement(tag);
@@ -16,6 +19,41 @@ function el(tag, attrs, ...children) {
   return node;
 }
 
+function markdown(text) {
+  const box = el("div", { class: "body" });
+  box.innerHTML = md.render(text);
+  for (const a of box.querySelectorAll("a")) {
+    a.target = "_blank"; // following a link must not lose an answer being written
+    a.rel = "noopener noreferrer";
+  }
+  return box;
+}
+
+// A mermaid block becomes a diagram once the library has loaded. Offline, or when a
+// diagram does not parse, the block stays as its source.
+let diagrams = 0;
+async function drawDiagrams(root) {
+  if (!window.mermaid) return;
+  if (!diagrams) {
+    window.mermaid.initialize({ startOnLoad: false, securityLevel: "strict",
+      theme: matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "default" });
+  }
+  for (const code of root.querySelectorAll("pre > code.language-mermaid")) {
+    const id = "diagram-" + ++diagrams;
+    const source = code.textContent;
+    try {
+      const { svg } = await window.mermaid.render(id, source);
+      const figure = el("figure", { class: "diagram" });
+      figure.innerHTML = svg;
+      figure.append(el("details", {}, el("summary", { text: "Diagram source" }), el("pre", { text: source })));
+      code.parentNode.replaceWith(figure);
+    } catch {
+      document.getElementById("d" + id)?.remove(); // what mermaid leaves behind on a parse error
+    }
+  }
+}
+document.getElementById("mermaid").addEventListener("load", () => drawDiagrams(document.body));
+
 function renderAnswered(q) {
   const a = q.answer;
   const list = el("ul");
@@ -26,15 +64,16 @@ function renderAnswered(q) {
     list.append(item);
   }
   return el("section", {},
-    el("p", { class: "body", text: q.body }),
+    markdown(q.body),
     list,
     a.text ? el("p", { text: a.text }) : null);
 }
 
 function renderForm(q) {
   const type = q.multiple ? "checkbox" : "radio";
-  const fieldset = el("fieldset", {},
-    el("legend", {}, el("p", { class: "body", id: "q-body", text: q.body })));
+  const body = markdown(q.body);
+  body.id = "q-body";
+  const fieldset = el("fieldset", { "aria-labelledby": "q-body" });
   if (q.options.length) {
     fieldset.append(el("p", { class: "quiet", text: q.multiple ? "Choose any." : "Choose one." }));
   }
@@ -50,6 +89,7 @@ function renderForm(q) {
   });
   const status = el("span", { class: "quiet", role: "status" });
   const form = el("form", { "aria-labelledby": "q-body" },
+    body,
     fieldset,
     el("label", { class: "free", for: "free", text: "Anything else (optional)" }),
     el("textarea", { id: "free", rows: "5" }),
@@ -95,11 +135,13 @@ function render(state) {
   shown = key;
 
   history.replaceChildren(...answered.map(renderAnswered));
+  drawDiagrams(history);
   if (state.over) {
     current.replaceChildren(el("p", { class: "over", text: "The interview is over. You can close this page." }));
   } else if (pending) {
     const form = renderForm(pending);
     current.replaceChildren(form);
+    drawDiagrams(form);
     const first = form.querySelector("input, textarea");
     if (first) first.focus();
   } else {

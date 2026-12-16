@@ -42,9 +42,15 @@ STATIC = {
     "": ("page.html", "text/html; charset=utf-8"),
     "page.js": ("page.js", "text/javascript; charset=utf-8"),
     "page.css": ("page.css", "text/css; charset=utf-8"),
+    "vendor/markdown-it.umd.min.js": ("vendor/markdown-it.umd.min.js", "text/javascript; charset=utf-8"),
 }
-CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
-       "img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+MERMAID = "https://cdn.jsdelivr.net/npm/mermaid@12.4.1/dist/mermaid.min.js"
+# Inline styles are allowed because a mermaid diagram is an SVG that carries its own <style>.
+# Scripts stay limited to this server and the one pinned file, and with images and fonts
+# limited to this server, a style cannot send anything off the machine.
+CSP = ("default-src 'none'; script-src 'self' " + MERMAID + "; style-src 'self' 'unsafe-inline'; "
+       "connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; "
+       "frame-ancestors 'none'")
 
 # Exit statuses the agent reads.
 WAITING, GONE = 3, 4

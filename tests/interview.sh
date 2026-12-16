@@ -170,6 +170,22 @@ else
       fail "the page lacks its content policy or referrer policy"
     fi
 
+    # The diagram library's one pinned URL is the only script allowed off this server.
+    mermaid=$(grep -o 'https://cdn\.jsdelivr\.net/npm/mermaid@[^"]*' "$IV_DIR/page.html" || true)
+    script_src=$(printf '%s' "$headers" | grep -i '^content-security-policy:' | grep -o "script-src [^;]*" || true)
+    if [ -n "$mermaid" ] && [ "$script_src" = "script-src 'self' $mermaid" ]; then
+      pass "the content policy allows the diagram library's pinned URL and no other remote script"
+    else
+      fail "the content policy's scripts are '$script_src'"
+    fi
+
+    lib="$IV_DIR/vendor/markdown-it.umd.min.js"
+    if [ -f "$lib" ] && curl -s --noproxy '*' "${PAGE}vendor/markdown-it.umd.min.js" | cmp -s - "$lib"; then
+      pass "the page's Markdown library is served from the plugin, not the network"
+    else
+      fail "the vendored Markdown library is not served with the page"
+    fi
+
     # ------------------------------------------------------------------ ports
     # The next free port, not necessarily the next number: a port a recent run
     # closed can still be held by the operating system for a short while.
@@ -238,6 +254,21 @@ s.bind(("", int(sys.argv[1]))); s.listen(); time.sleep(30)' "$taken" &
   fi
   check_empty "the page loads no font" \
     "$(grep -n '@font-face\|@import\|url(' "$css" 2>&1 || true)"
+
+  remote=$(grep -o '<script [^>]*src="https:[^>]*>' "$IV_DIR/page.html" || true)
+  if [ "$(printf '%s' "$remote" | grep -c .)" = 1 ] \
+     && printf '%s' "$remote" | grep -Eq 'src="https://cdn\.jsdelivr\.net/npm/mermaid@[0-9]+\.[0-9]+\.[0-9]+/dist/mermaid\.min\.js"' \
+     && printf '%s' "$remote" | grep -Eq 'integrity="sha384-[A-Za-z0-9+/]{64}"' \
+     && printf '%s' "$remote" | grep -q 'crossorigin="anonymous"'; then
+    pass "the page loads the diagram library from one pinned URL with an integrity check"
+  else
+    fail "the page's remote scripts are not one pinned, integrity-checked diagram library" "$remote"
+  fi
+  if grep -q 'markdownit({ html: false' "$IV_DIR/page.js"; then
+    pass "the page renders Markdown with raw HTML switched off"
+  else
+    fail "the page's Markdown renderer does not switch raw HTML off"
+  fi
 fi
 
 # ------------------------------------------------------------- availability
