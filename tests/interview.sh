@@ -239,3 +239,82 @@ s.bind(("", int(sys.argv[1]))); s.listen(); time.sleep(30)' "$taken" &
   check_empty "the page loads no font" \
     "$(grep -n '@font-face\|@import\|url(' "$css" 2>&1 || true)"
 fi
+
+# ------------------------------------------------------------- availability
+
+group "Visual interview availability"
+
+# The check is plain sh because python3 may be what is missing. Each case runs
+# it with a PATH that holds only stand-ins, so what it sees is what the case
+# says and nothing from this machine leaks in. A stand-in python3 records being
+# run, and the case where Python must not run asserts that it did not.
+IV_AVAIL="$IV_DIR/available.sh"
+
+# av_tool <dir> <name> <shell body>: a stand-in executable named <name> in <dir>.
+av_tool() {
+  mkdir -p "$1"
+  printf '#!/bin/sh\n%s\n' "$3" >"$1/$2"
+  chmod +x "$1/$2"
+}
+# av_run <PATH> [system python3]: run the check with only that PATH; sets
+# av_out and av_status.
+av_run() {
+  av_status=0
+  av_out=$(PATH="$1" GROUNDWORK_SYSTEM_PYTHON3="${2:-/usr/bin/python3}" /bin/sh "$IV_AVAIL" 2>&1) || av_status=$?
+}
+# av_unavailable <description>: the last run reported the page unavailable, in
+# one line, with a failing status.
+av_unavailable() {
+  if [ "$av_status" -ne 0 ] && [ "$(printf '%s\n' "$av_out" | wc -l)" -eq 1 ] \
+     && [ "${av_out#unavailable: }" != "$av_out" ]; then
+    pass "$1"
+  else
+    fail "$1" "status $av_status, output: $av_out"
+  fi
+}
+
+av_root="$iv_tmp/avail"
+mkdir -p "$av_root/empty"
+
+av_run "$av_root/empty"
+av_unavailable "with no python3 on the path, the page is unavailable with a one-line reason"
+
+av_tool "$av_root/old" python3 'echo "Python 3.7.9"'
+av_run "$av_root/old"
+av_unavailable "with a python3 older than 3.8, the page is unavailable with a one-line reason"
+
+av_tool "$av_root/two" python3 'echo "Python 2.7.18" >&2'
+av_run "$av_root/two"
+av_unavailable "with python 2 as python3, the page is unavailable with a one-line reason"
+
+# A python3 standing in for the macOS stub, which offers to install the Command
+# Line Tools when it is run. The probe is a stand-in xcode-select that fails.
+av_tool "$av_root/stub" python3 "echo ran >\"$av_root/stub-ran\"; echo 'Python 3.9.6'"
+av_tool "$av_root/stub" xcode-select 'exit 2'
+av_run "$av_root/stub" "$av_root/stub/python3"
+av_unavailable "without the Command Line Tools, the page is unavailable"
+if [ ! -e "$av_root/stub-ran" ]; then
+  pass "without the Command Line Tools, python3 is never run"
+else
+  fail "without the Command Line Tools, python3 was run and would raise the installer prompt"
+fi
+
+# The check must also be able to say yes, or every case above passes vacuously.
+av_tool "$av_root/clt" python3 'echo "Python 3.9.6"'
+av_tool "$av_root/clt" xcode-select 'echo /Library/Developer/CommandLineTools'
+av_run "$av_root/clt" "$av_root/clt/python3"
+if [ "$av_status" -eq 0 ]; then
+  pass "with the Command Line Tools and python3 3.8 or newer, the page is available"
+else
+  fail "with the Command Line Tools and python3 3.8 or newer, the page is unavailable" "$av_out"
+fi
+
+# A python3 that is not the system stub never needs the probe.
+av_tool "$av_root/own" python3 'echo "Python 3.12.1"'
+av_tool "$av_root/own" xcode-select 'exit 2'
+av_run "$av_root/own"
+if [ "$av_status" -eq 0 ]; then
+  pass "a python3 that is not the system stub is not held back by the Command Line Tools probe"
+else
+  fail "a python3 that is not the system stub was refused for want of the Command Line Tools" "$av_out"
+fi
