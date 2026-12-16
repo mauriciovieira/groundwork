@@ -35,8 +35,9 @@ Every criterion below comes from this feature's ADR 0001.
 
 Setting it up:
 
-- `setup` asks for the name of the environment variable that holds the OpenAI API key (for
-  example `OPENAI_API_KEY`), or lets the person say there is none.
+- When `OPENAI_API_KEY` is set in the environment, `setup` proposes that name and the person
+  only confirms. Otherwise it asks for the name of the variable that holds the OpenAI API key,
+  or lets the person say there is none.
 - `docs/groundwork/config.json` stores the variable's name, never its value, as
   `"openai_api_key_env": "OPENAI_API_KEY"`. An absent key means there is none.
 - When it asks, `setup` says in one sentence what will leave the machine and where (a

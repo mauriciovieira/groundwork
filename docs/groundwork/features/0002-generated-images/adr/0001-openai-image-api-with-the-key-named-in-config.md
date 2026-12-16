@@ -76,8 +76,9 @@ isolated frame from feature 0001.
 Diagrams are never generated through the API. With a key or without one they stay as
 `mermaid` blocks, so feature 0001's diagram decisions hold unchanged.
 
-`setup` asks for the name of the environment variable that holds the key, or lets the person
-say there is none. The project config stores that name and never the value. When it asks,
+`setup` proposes `OPENAI_API_KEY` when that variable is set, so the person only confirms, and
+otherwise asks for the name of the variable that holds the key, or lets the person say there
+is none. The project config stores that name and never the value. When it asks,
 `setup` says in one sentence what will leave the machine and where, and answering with a
 name is the consent for that repository. Removing the key from the config withdraws it.
 Every session that will generate images says so in the line that announces the page, naming
