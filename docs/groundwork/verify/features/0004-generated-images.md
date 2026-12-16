@@ -12,7 +12,15 @@ does the same for a file that already exists. Both print the URL to use in the q
 Markdown. The page serves only registered images.
 
 The key never appears as an argument, in a log or in the conversation. With no variable
-named, or an empty one, `generate` refuses without opening a connection.
+named, `generate` refuses without opening a connection, as an error (exit 1).
+
+When generation cannot be had, `generate` exits 6 with one line on stdout,
+`{"status": "unavailable", "reason": "..."}`, and shows nothing. That covers a variable that is
+named but empty (no connection is opened), a call that cannot be made, an HTTP error from the
+API (its message is the reason, except for a refused key, which says only that it was refused,
+because the API may quote part of the key), and an answer that is not an image. The agent reads
+the status, says the reason in one line, draws as it does without a key for the rest of the
+session, and does not call again until the person says "use images".
 
 ## How a person gets here
 
@@ -23,8 +31,10 @@ agent runs the commands by hand during an interview.
 ## How an agent drives it
 
 The suite drives `generate` against a stand-in for the API on loopback and checks the request
-carried the named variable's key, that the image is served, and that nothing is sent without
-a named, non-empty variable. A real call costs money, so it is proven by hand:
+carried the named variable's key, that the image is served, that nothing is sent without a
+named, non-empty variable, and that an error from the stand-in, a closed port, a non-image
+answer and an empty variable each exit 6 with a one-line reason and leave the session's images
+as they were. A real call costs money, so it is proven by hand:
 
 ```
 printf 'a login screen wireframe' | python3 _runtime/interview/interview.py generate --dir <dir> --size 1024x1536
