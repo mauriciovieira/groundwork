@@ -42,6 +42,16 @@ A question's body is Markdown. Raw HTML inside it shows as text. A fenced `merma
 becomes a diagram, with its source one click away. The diagram library comes from a CDN at a
 pinned version with an integrity check; without the network a diagram shows as its source.
 
+A question, and each of its alternatives, can also carry `html`: free HTML the agent wrote, shown
+as the thing itself (a mockup, a comparison). The page puts it in a frame with an empty
+`sandbox` attribute, so nothing in it runs script, submits a form, opens a window or reaches the
+page or its API; it never becomes part of the page's own document. The frame inherits the page's
+content policy, which is why it can load only what the server serves. Inside it, inline CSS and
+inline SVG show, and so does an image registered with `image` or `generate`, by the relative URL
+those commands print (`images/<name>`). An image from a `data:` URL or from another site does
+not. Mockups are static. The question's frame is 24em tall and an alternative's 16em, and the
+person can drag either taller.
+
 The server listens on loopback only, on port 33333 or the next free one. Every request has to
 start its path with a secret made for that session; anything else is refused.
 
@@ -61,6 +71,12 @@ and opening the `url` it prints.
 ./control drive visual-interview
 ./control prove visual-interview
 ```
+
+The frame boundary is proven twice. The suite reads the page the server serves and fails on a
+frame without an empty `sandbox`, and it runs copies of the page with the attribute removed or
+loosened, and with the content policy loosened, to see each of those checks fail. By hand, in
+Chrome: post a question whose `html` holds a `<script>` that rewrites its own text and posts an
+answer, open the page, and look; the script's text is unchanged and `wait -t 0` still exits 3.
 
 Observable outcome: from the installed copy, a server starts on loopback; a request without
 the secret is refused; a posted question appears in the page's state; an answer sent the way
@@ -82,6 +98,10 @@ older than 3.8, and, on macOS, for the system stub without the Command Line Tool
 ever running that stub.
 
 ## Known failure modes
+
+- The sandbox and the content policy are two layers, and either alone keeps inline script out.
+  A browser that ignored both would let the agent's HTML answer for the person. Only the
+  Chrome engine was observed here.
 
 - The unavailable case is proven in CI only with stand-ins for `python3` and `xcode-select`.
   A real Mac without the Command Line Tools is not reproduced there, so the first run on one
