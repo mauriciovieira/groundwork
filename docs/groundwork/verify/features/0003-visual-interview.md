@@ -19,6 +19,14 @@ command before the first question and refused after. `start --dir DIR` against a
 prints that same server with `"fresh": false`; a missing or dead DIR starts a new one with
 `"fresh": true`.
 
+An answer can come from the page or from the conversation, and the history shows which. The
+first one wins: the later one is refused and told which answer stands (the page's reply carries
+it, and the `answer` command, which records an answer typed in the conversation, exits 5 with
+`{"status": "taken", "answer": ...}`). `wait -t 0` only fetches: it prints an answer given while
+nobody was waiting, or exits 3. A wait that runs out of time exits 3 with
+`{"status": "waiting"}`, and one against a server that has stopped exits 4 with
+`{"status": "gone"}`.
+
 A question's body is Markdown. Raw HTML inside it shows as text. A fenced `mermaid` block
 becomes a diagram, with its source one click away. The diagram library comes from a CDN at a
 pinned version with an integrity check; without the network a diagram shows as its source.
