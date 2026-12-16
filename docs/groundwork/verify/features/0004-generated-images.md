@@ -9,7 +9,10 @@ Two commands of the interview server. `generate` reads a prompt on stdin, sends 
 with the key from the variable that `openai_api_key_env` in `docs/groundwork/config.json`
 names, writes the returned image into the session and registers it with the page. `image`
 does the same for a file that already exists. Both print the URL to use in the question's
-Markdown. The page serves only registered images.
+Markdown and `path`, the file they wrote inside the session directory. The page serves only
+registered images. The file and its directory are removed when the server stops, so an image the
+person wants to keep is copied from `path` to `docs/groundwork/features/NNNN-slug/images/`
+before then.
 
 The key never appears as an argument, in a log or in the conversation. With no variable
 named, `generate` refuses without opening a connection, as an error (exit 1).
