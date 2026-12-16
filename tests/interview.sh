@@ -417,6 +417,30 @@ s.bind(("", int(sys.argv[1]))); s.listen(); time.sleep(30)' "$taken" &
     python3 -I "$IV_PY" end --dir "$R" >/dev/null || true
   fi
 
+  # ------------------------------------------------------- agent-written HTML
+  # HTML sent with a question or an alternative is carried as "html" and nowhere else, so the
+  # page can put those fields, and only those, in a frame (feature 0001, ADR 0002).
+  F=$(iv_start "$IV_PY" $((IV_BASE + 66))) || F=""
+  if [ -z "$F" ]; then
+    fail "the HTML tests could not start a server"
+  else
+    iv_post "$F" '{"skill":"survey","body":"Which layout?","html":"<h1>Page</h1>",
+      "options":[{"id":"a","label":"Alpha","html":"<p>A</p>"},{"id":"b","label":"Beta"}]}' >/dev/null
+    got=$(iv_state "$F" | jq -c '.questions[0] | [.html, .options[0].html, .options[1].html]' 2>/dev/null || true)
+    if [ "$got" = '["<h1>Page</h1>","<p>A</p>",null]' ]; then
+      pass "HTML posted with a question, and with an alternative, comes back in the state as html"
+    else
+      fail "the state carries '$got' for the HTML of a question and its alternatives"
+    fi
+    if printf '%s' '{"body":"x","html":5,"options":[]}' | python3 -I "$IV_PY" post --dir "$F" >/dev/null 2>&1 \
+       || printf '%s' '{"body":"x","options":[{"id":"a","label":"A","html":["x"]}]}' | python3 -I "$IV_PY" post --dir "$F" >/dev/null 2>&1; then
+      fail "HTML that is not text was accepted"
+    else
+      pass "HTML that is not text is refused"
+    fi
+    python3 -I "$IV_PY" end --dir "$F" >/dev/null || true
+  fi
+
   # ---------------------------------------------------------------- answers
   A=$(iv_start "$IV_PY" $((IV_BASE + 62))) || A=""
   if [ -z "$A" ]; then

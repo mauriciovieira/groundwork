@@ -21,7 +21,8 @@ answers back. One file, standard library only, Python 3.8 or newer.
     interview.py generate --dir DIR        generate an image from the prompt on stdin through
                                            OpenAI, then show it like image; print {"url"}
 
-A question is {"skill", "body", "multiple", "options": [{"id", "label"}]}. An answer is
+A question is {"skill", "body", "html", "multiple", "options": [{"id", "label", "html"}]}; both
+"html" are optional text, carried as is. An answer is
 {"choices": [ids], "notes": {id: text}, "text", "source"}.
 
 The server holds the history, and the page only draws what the state carries: {"recap",
@@ -143,13 +144,16 @@ def valid_question(q):
     options = q.get("options", [])
     if not isinstance(options, list) or not all(
             isinstance(o, dict) and isinstance(o.get("id"), str) and isinstance(o.get("label"), str)
-            for o in options):
+            and isinstance(o.get("html"), (str, type(None))) for o in options):
+        return None
+    if not isinstance(q.get("html"), (str, type(None))):
         return None
     if len({o["id"] for o in options}) != len(options):
         return None
     return {"skill": str(q.get("skill", "")), "body": q["body"],
             "multiple": bool(q.get("multiple", False)),
-            "options": [{"id": o["id"], "label": o["label"]} for o in options]}
+            "html": q.get("html"),
+            "options": [{"id": o["id"], "label": o["label"], "html": o.get("html")} for o in options]}
 
 
 def valid_answer(q, a, source):
