@@ -13,6 +13,9 @@ answers back. One file, standard library only, Python 3.8 or newer.
     interview.py answer --dir DIR          read an answer typed in the conversation as JSON on
                                            stdin, {"n", "choices", "notes", "text"}, and record it
                                            on the page; exit 5 if the question already has one
+    interview.py loaded --dir DIR -t S     print {"loaded": true} once a browser has loaded the page;
+                                           exit 3 with {"loaded": false} if none has in S seconds
+                                           (default 0: only look)
     interview.py end --dir DIR             end the interview; the page says it is over
     interview.py image --dir DIR --file F  show an image file on the page; print {"url"}
     interview.py generate --dir DIR        generate an image from the prompt on stdin through
@@ -28,6 +31,12 @@ the previous question's, and "answer" once answered. An answer is final: a secon
 start finds a live server only through the DIR the agent passes (the one an earlier start
 printed, which the agent still has in its context). Each agent session therefore has its own
 server, and a DIR that is missing, stale or unreachable starts a new one.
+
+The server ends on its own after an hour (GROUNDWORK_INTERVIEW_IDLE_SECONDS, which the tests set
+to seconds, and which server.json reports as "idle") without contact. Contact is any request that
+passed the Host and secret checks: the agent's commands, and an open tab, whose once-a-second poll
+of api/state is its check-in. A request that is refused never counts. "loaded" turns true when the
+page itself is served to such a request, and the state carries it.
 
 The server listens on loopback only, and every request has to start its path with a secret
 made for this session (feature 0001, ADR 0004). Nothing is written to disk but the session
@@ -61,6 +70,7 @@ from typing import NoReturn
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FIRST_PORT = int(os.environ.get("GROUNDWORK_INTERVIEW_FIRST_PORT") or 33333)
+IDLE_SECONDS = float(os.environ.get("GROUNDWORK_INTERVIEW_IDLE_SECONDS") or 3600)
 PORT_TRIES = 100
 MAX_BODY = 1 << 20
 END_GRACE = 2.0  # seconds an open page has to learn the interview is over
@@ -94,10 +104,12 @@ class State:
         self.questions = []
         self.images = set()
         self.over = False
+        self.loaded = False
 
     def snapshot(self):
         with self.lock:
-            return {"recap": self.recap, "questions": self.questions, "over": self.over}
+            return {"recap": self.recap, "questions": self.questions, "over": self.over,
+                    "loaded": self.loaded}
 
     def add_recap(self, text):
         """The recap goes before the first question, so it is refused once there is one."""
@@ -174,6 +186,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if len(parts) < 3:
             return None
         if not hmac.compare_digest(parts[1].encode(), self.server.secret.encode()): return None  # guard:secret
+        self.server.last_contact = time.monotonic()
         return parts[2]
 
     def send(self, code, body, ctype="text/plain; charset=utf-8", headers=()):
@@ -203,6 +216,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             name, ctype = STATIC[rest]
             with open(os.path.join(HERE, name), "rb") as f:
                 body = f.read()
+            if rest == "":
+                with self.server.state.lock:
+                    self.server.state.loaded = True
             return self.send(200, body, ctype, [("Content-Security-Policy", CSP)])
         if rest.startswith("images/"):
             name = rest[len("images/"):]
@@ -294,6 +310,7 @@ class Server(http.server.ThreadingHTTPServer):
     secret = ""
     dir = ""
     state = State()
+    last_contact = 0.0
 
 
 def bind():
@@ -306,8 +323,19 @@ def bind():
     sys.exit("no free port from %d to %d" % (FIRST_PORT, FIRST_PORT + PORT_TRIES - 1))
 
 
+def watch(srv):
+    """End the server once nothing has contacted it for the idle limit."""
+    while True:
+        time.sleep(min(1.0, IDLE_SECONDS / 4))
+        if time.monotonic() - srv.last_contact > IDLE_SECONDS:
+            srv.shutdown()
+            return
+
+
 def serve(d):
     srv = bind()
+    srv.last_contact = time.monotonic()
+    threading.Thread(target=watch, args=(srv,), daemon=True).start()
     srv.secret = secrets.token_urlsafe(24)
     srv.state = State()
     srv.dir = d
@@ -315,7 +343,7 @@ def serve(d):
     info = os.path.join(d, "server.json")
     fd = os.open(info + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, "w") as f:
-        json.dump({"port": srv.server_port, "secret": srv.secret, "pid": os.getpid()}, f)
+        json.dump({"port": srv.server_port, "secret": srv.secret, "pid": os.getpid(), "idle": IDLE_SECONDS}, f)
     os.replace(info + ".tmp", info)
     try:
         srv.serve_forever()
@@ -421,6 +449,17 @@ def cmd_answer(args):
     emit(body)
 
 
+def cmd_loaded(args):
+    deadline = time.time() + args.t
+    while True:
+        code, body = call(args.dir, "GET", "api/state")
+        if code == 200 and body["loaded"]:
+            emit({"loaded": True})
+        if time.time() >= deadline:
+            emit({"loaded": False}, WAITING)
+        time.sleep(0.5)
+
+
 def cmd_wait(args):
     deadline = time.time() + args.t
     while True:
@@ -524,6 +563,9 @@ def main():
     w.add_argument("--dir", required=True)
     w.add_argument("-n", type=int, required=True)
     w.add_argument("-t", type=float, default=540)
+    ld = sub.add_parser("loaded")
+    ld.add_argument("--dir", required=True)
+    ld.add_argument("-t", type=float, default=0)
     i = sub.add_parser("image")
     i.add_argument("--dir", required=True)
     i.add_argument("--file", required=True)
@@ -533,7 +575,7 @@ def main():
     args = p.parse_args()
     if args.cmd == "serve":
         return serve(args.dir)
-    {"start": cmd_start, "post": cmd_post, "recap": cmd_recap, "answer": cmd_answer, "wait": cmd_wait, "end": cmd_end,
+    {"start": cmd_start, "post": cmd_post, "recap": cmd_recap, "answer": cmd_answer, "loaded": cmd_loaded, "wait": cmd_wait, "end": cmd_end,
      "image": cmd_image, "generate": cmd_generate}[args.cmd](args)
 
 

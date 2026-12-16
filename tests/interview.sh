@@ -25,11 +25,12 @@ iv_cleanup() {
 }
 trap iv_cleanup EXIT
 
-# iv_start <interview.py> <first port>: start a server, print its session dir.
-# It runs in a command substitution, so it records nothing in this shell;
-# TMPDIR is what lets the cleanup above find the server anyway.
+# iv_start <interview.py> <first port> [idle seconds]: start a server, print its
+# session dir. It runs in a command substitution, so it records nothing in this
+# shell; TMPDIR is what lets the cleanup above find the server anyway.
 iv_start() {
-  TMPDIR="$iv_tmp" GROUNDWORK_INTERVIEW_FIRST_PORT=$2 python3 -I "$1" start | jq -r .dir
+  TMPDIR="$iv_tmp" GROUNDWORK_INTERVIEW_FIRST_PORT=$2 GROUNDWORK_INTERVIEW_IDLE_SECONDS=${3:-} \
+    python3 -I "$1" start | jq -r .dir
 }
 # iv_post <dir> <json>: the agent's command posts a question; prints its number.
 iv_post() { printf '%s' "$2" | python3 -I "$IV_PY" post --dir "$1" | jq -r .n; }
@@ -479,6 +480,69 @@ s.bind(("", int(sys.argv[1]))); s.listen(); time.sleep(30)' "$taken" &
     fi
   fi
 
+  # ------------------------------------------------------------ a browser is here
+  L=$(iv_start "$IV_PY" $((IV_BASE + 63))) || L=""
+  if [ -z "$L" ]; then
+    fail "the page-load tests could not start a server"
+  else
+    rc=0; out=$(python3 -I "$IV_PY" loaded --dir "$L") || rc=$?
+    before="$rc $(printf '%s' "$out" | jq -c .loaded 2>/dev/null || true)"
+    # None of these is a page load: no secret, a foreign host, a file that is not the page.
+    iv_code "$(iv_base_url "$L")/" >/dev/null
+    iv_code -H "Host: attacker.example:$(iv_port "$L")" "$(iv_page_url "$L")" >/dev/null
+    iv_code "$(iv_page_url "$L")page.css" >/dev/null
+    rc=0; out=$(python3 -I "$IV_PY" loaded --dir "$L") || rc=$?
+    unloaded="$rc $(printf '%s' "$out" | jq -c .loaded 2>/dev/null || true)"
+    iv_code "$(iv_page_url "$L")" >/dev/null
+    rc=0; out=$(python3 -I "$IV_PY" loaded --dir "$L") || rc=$?
+    after="$rc $(printf '%s' "$out" | jq -c .loaded 2>/dev/null || true)"
+    if [ "$before" = "3 false" ] && [ "$unloaded" = "3 false" ] && [ "$after" = "0 true" ]; then
+      pass "the server reports not loaded until one authenticated page load, and loaded after"
+    else
+      fail "loaded was '$before', then '$unloaded' after requests that load nothing, then '$after'"
+    fi
+    # Started with no setting at all, so this is the default.
+    if [ "$(jq -r '.idle == 3600' "$L/server.json" 2>/dev/null || true)" = true ]; then
+      pass "the default idle limit is an hour"
+    else
+      fail "the default idle limit is '$(jq -r .idle "$L/server.json" 2>/dev/null || true)' seconds"
+    fi
+    python3 -I "$IV_PY" end --dir "$L" >/dev/null || true
+  fi
+
+  # --------------------------------------------------------------- idle limit
+  # Two servers with a limit of two seconds. One is left alone and, for the whole run, asked
+  # for things it must not count as contact. The other is visited the way an open tab does it.
+  I1=$(iv_start "$IV_PY" $((IV_BASE + 64)) 2) || I1=""
+  I2=$(iv_start "$IV_PY" $((IV_BASE + 65)) 2) || I2=""
+  if [ -z "$I1" ] || [ -z "$I2" ]; then
+    fail "the idle tests could not start their servers"
+  else
+    base1=$(iv_base_url "$I1"); port1=$(iv_port "$I1"); secret1=$(jq -r .secret "$I1/server.json")
+    i=0
+    while [ $i -lt 12 ]; do
+      # Once the first server is gone these fail to connect, which is the point.
+      iv_code "$base1/" >/dev/null || true
+      iv_code "$base1/not-the-secret/api/state" >/dev/null || true
+      iv_code -H "Host: attacker.example:$port1" "$base1/$secret1/api/state" >/dev/null || true
+      iv_code "$(iv_page_url "$I2" 2>/dev/null)api/state" >/dev/null || true
+      i=$((i + 1)); sleep 0.5
+    done
+    if [ ! -d "$I1" ] && [ "$(iv_code "$base1/")" = 000 ]; then
+      pass "with the idle limit at two seconds, the server exits on its own, whatever unauthenticated requests arrive"
+    else
+      fail "a server with a two second idle limit was still running after six seconds"
+    fi
+    if [ "$(iv_code "$(iv_page_url "$I2")api/state")" = 200 ]; then
+      pass "a tab that keeps checking in keeps the server alive past that limit"
+    else
+      fail "a server visited every half second ended with a two second idle limit"
+    fi
+    i=0; while [ -d "$I2" ] && [ $i -lt 100 ]; do i=$((i + 1)); sleep 0.1; done
+    if [ ! -d "$I2" ]; then pass "once the tab stops checking in, that server ends too"
+    else fail "the visited server never ended after the visits stopped"; fi
+  fi
+
   # ------------------------------------------------------------- the page
   css="$IV_DIR/page.css"
   if grep -q 'font: 20px' "$css" && grep -q 'max-width: 70ch' "$css" \
@@ -500,6 +564,12 @@ s.bind(("", int(sys.argv[1]))); s.listen(); time.sleep(30)' "$taken" &
     fail "the page's remote scripts are not one pinned, integrity-checked diagram library" "$remote"
   fi
   # The page cannot be run here, so this only shows it reads what the server now carries.
+  # The poll is the tab's check-in, so it has to repeat well inside the idle limit.
+  if grep -q 'fetch("api/state"' "$IV_DIR/page.js" && grep -q 'setTimeout(poll, 1000)' "$IV_DIR/page.js"; then
+    pass "an open page checks in with the server every second"
+  else
+    fail "the page's check-in is not a repeating request to the server"
+  fi
   if grep -q 'a\.source' "$IV_DIR/page.js"; then
     pass "the page shows where each answer came from"
   else
