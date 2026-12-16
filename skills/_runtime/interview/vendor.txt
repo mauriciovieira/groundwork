@@ -1,0 +1,7 @@
+# Third-party files in vendor/, each byte-identical to the upstream release named in the
+# comment above it. tests/run.sh checks every checksum. Project ADR 0002.
+#
+# markdown-it 15.1.0, MIT: package/dist/browser/markdown-it.umd.min.js and package/LICENSE
+# https://registry.npmjs.org/markdown-it/-/markdown-it-15.1.0.tgz
+477bf88cf6f75fe1d90c7e9f64e6494b4bb5f61c8502a13ac85257ec803f2d1c  markdown-it.umd.min.js
+792c48c5a849a15fdf9e37e8bcf9e6d1dd13b32b46c642a748a0a46a9919d473  markdown-it.LICENSE

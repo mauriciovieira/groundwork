@@ -165,8 +165,50 @@ glyph_scan() {
   }
 ' "$@" 2>/dev/null || true
 }
-GLYPHS=$(glyph_scan $(tracked_text))
+# Third-party code is byte-identical to its upstream release, so it is not this
+# project's prose, and this one directory is all the scan skips (project ADR 0002).
+VENDOR=skills/_runtime/interview/vendor
+prose_files() { grep -v "^$VENDOR/" || true; }
+GLYPHS=$(glyph_scan $(tracked_text | prose_files))
 check_empty "no banned punctuation glyphs in tracked files" "$GLYPHS"
+
+# A glyph planted in vendor/, in another directory named vendor, and in a skill.
+# \342\200\224 is an em dash in UTF-8.
+t=$(mktemp -d "${TMPDIR:-/tmp}/glyphs.XXXXXX")
+mkdir -p "$t/$VENDOR" "$t/vendor"
+for f in "$VENDOR/lib.js" vendor/lib.js skills/x.md; do printf 'a \342\200\224 b\n' > "$t/$f"; done
+found=$(cd "$t" && glyph_scan $(printf '%s\n' "$VENDOR/lib.js" vendor/lib.js skills/x.md | prose_files) | cut -d: -f1 | tr '\n' ' ')
+rm -rf "$t"
+if [ "$found" = "vendor/lib.js skills/x.md " ]; then
+  pass "the scan skips $VENDOR and still finds a glyph anywhere else"
+else
+  fail "the scan's exemption is wrong: it found '$found'"
+fi
+
+# ------------------------------------------------------------- vendored code
+
+group "Vendored code"
+
+# Every file in vendor/ is listed in vendor.txt with its checksum, under a comment
+# naming its version and source. A file that is not listed is not third-party code.
+sha256() { { sha256sum "$1" 2>/dev/null || shasum -a 256 "$1"; } | cut -d' ' -f1; }
+listed=$(awk '!/^#/ && NF {print $2}' "$VENDOR.txt" 2>/dev/null | sort)
+present=$(git ls-files "$VENDOR" | sed "s|^$VENDOR/||" | sort)
+if [ -n "$present" ] && [ "$listed" = "$present" ]; then
+  pass "every vendored file is recorded in $VENDOR.txt, and nothing else is in $VENDOR"
+else
+  fail "$VENDOR and $VENDOR.txt disagree" "in $VENDOR: $present" "recorded: $listed"
+fi
+check_empty "every vendored file matches the checksum recorded for it" \
+  "$(for f in $present; do
+       [ "$(awk -v f="$f" '!/^#/ && $2 == f {print $1}' "$VENDOR.txt")" = "$(sha256 "$VENDOR/$f")" ] || echo "$f"
+     done)"
+if grep -Eq '^# .+ [0-9]+\.[0-9]+\.[0-9]+' "$VENDOR.txt" 2>/dev/null \
+   && grep -q '^# https://' "$VENDOR.txt"; then
+  pass "$VENDOR.txt names the pinned version and where it came from"
+else
+  fail "$VENDOR.txt does not name a version and a source"
+fi
 
 # --------------------------------------------------------------------- README
 
