@@ -30,5 +30,6 @@ of waiting in slices.
 - After a long absence there is one extra step: answer on the page, then say something in the
   conversation.
 - The server has to outlive the agent's turn and hold an answer nobody is waiting for yet.
-- The background wake-up path has not been exercised. It rests on what the runtime's own
-  documentation promises and has to be verified during the build.
+- The background wake-up path was verified during the build in Claude Code: a `wait` run as
+  a background command woke the agent when the person answered on the page, and the agent
+  went on from there.
