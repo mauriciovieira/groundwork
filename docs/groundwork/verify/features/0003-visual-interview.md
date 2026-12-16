@@ -11,6 +11,10 @@ alternatives (one or several, as the agent declared), a note per alternative and
 field, and sends the answer back. Ending the interview tells the page it is over, and the
 server then stops and removes its session directory.
 
+A question's body is Markdown. Raw HTML inside it shows as text. A fenced `mermaid` block
+becomes a diagram, with its source one click away. The diagram library comes from a CDN at a
+pinned version with an integrity check; without the network a diagram shows as its source.
+
 The server listens on loopback only, on port 33333 or the next free one. Every request has to
 start its path with a secret made for that session; anything else is refused.
 
@@ -56,6 +60,9 @@ ever running that stub.
   A real Mac without the Command Line Tools is not reproduced there, so the first run on one
   is the real test.
 
+- Diagrams need the CDN. Offline, behind a filter that blocks it, or if the CDN ever serves
+  different bytes for the pinned version, the integrity check fails quietly and every diagram
+  shows as its source. Nothing else on the page depends on the network.
 - A port closed moments ago can still be held by the operating system, so a new session may
   take the port after it. That is the intended "next free port", not a fault.
 - Proxy variables in the environment would send requests for `127.0.0.1` to the proxy. The

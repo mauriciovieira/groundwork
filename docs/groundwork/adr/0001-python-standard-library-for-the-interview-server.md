@@ -82,10 +82,16 @@ ADR 0002 left open.
   source, so a browser bug would pass.
 - The README's prerequisites and `detected_stack` in `docs/groundwork/config.json` change
   when the code lands, not before.
-- To verify during build, none of it checked yet:
-  - whether the vendored minified library passes the punctuation scan in `tests/run.sh`,
-    and what to do if it does not;
-  - whether the diagram library is a single file, which the integrity check depends on;
-  - behaviour on Linux, where no candidate was run;
-  - that the server refuses a port another listener holds. On macOS, with the standard
-    library's default, it bound one anyway; the sketch turns that default off.
+- Verified during build:
+  - the punctuation scan is the only check in `tests/run.sh` over every tracked file, and
+    project ADR 0002 exempts `vendor/` from it. The vendored library is markdown-it 15.1.0's
+    browser build;
+  - mermaid 12.4.1's `dist/mermaid.min.js` is one self-contained script with no dynamic
+    import, so its integrity check covers all of the diagram code;
+  - the suite passes on Linux (Ubuntu 24.04, Python 3.12) as well as on macOS;
+  - the server refuses a port another listener holds; a test binds every interface with
+    address reuse on and checks the server moves on.
+- A mermaid diagram is an SVG that carries its own `<style>`, so the page's
+  Content-Security-Policy allows inline styles. Scripts stay limited to the server and the
+  one pinned file, and images and fonts to the server, so a style cannot send anything off
+  the machine.
