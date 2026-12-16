@@ -416,6 +416,69 @@ s.bind(("", int(sys.argv[1]))); s.listen(); time.sleep(30)' "$taken" &
     python3 -I "$IV_PY" end --dir "$R" >/dev/null || true
   fi
 
+  # ---------------------------------------------------------------- answers
+  A=$(iv_start "$IV_PY" $((IV_BASE + 62))) || A=""
+  if [ -z "$A" ]; then
+    fail "the answer tests could not start a server"
+  else
+    one='{"skill":"survey","body":"Pick","multiple":false,"options":[{"id":"a","label":"Alpha"},{"id":"b","label":"Beta"}]}'
+    iv_post "$A" "$one" >/dev/null
+    rc=0; out=$(python3 -I "$IV_PY" wait --dir "$A" -n 1 -t 1) || rc=$?
+    if [ "$rc" = 3 ] && [ "$(printf '%s' "$out" | jq -r .status)" = waiting ]; then
+      pass "a wait with a short limit ends with the documented no-answer-yet status"
+    else
+      fail "a wait with nothing to return ended with status $rc and '$out'"
+    fi
+
+    # Nobody is waiting: the answer is held until a fetch that does not wait asks for it.
+    iv_page_answer "$A" '{"n":1,"choices":["a"],"notes":{},"text":"held"}' >/dev/null
+    rc=0; out=$(python3 -I "$IV_PY" wait --dir "$A" -n 1 -t 0) || rc=$?
+    if [ "$rc" = 0 ] && [ "$(printf '%s' "$out" | jq -c '[.choices, .text, .source]')" = '[["a"],"held","page"]' ]; then
+      pass "an answer given while nobody waits is returned by a later fetch that does not wait"
+    else
+      fail "the fetch of a held answer ended with status $rc and '$out'"
+    fi
+
+    # An answer typed in the conversation is recorded on the page, with where it came from.
+    iv_post "$A" "$one" >/dev/null
+    printf '{"n":2,"choices":["b"],"notes":{"b":"typed"},"text":"here"}' | python3 -I "$IV_PY" answer --dir "$A" >/dev/null 2>&1 || true
+    got=$(iv_state "$A" | jq -c '.questions[1].answer | [.choices, .notes.b, .text, .source]' 2>/dev/null || true)
+    if [ "$got" = '[["b"],"typed","here","conversation"]' ]; then
+      pass "an answer recorded from the conversation appears in the state with its source"
+    else
+      fail "the state shows '$got' for an answer from the conversation"
+    fi
+
+    # Both answer: the first is kept and the second is told which one won, in both orders.
+    iv_post "$A" "$one" >/dev/null
+    iv_page_answer "$A" '{"n":3,"choices":["a"],"notes":{},"text":"page first"}' >/dev/null
+    rc=0; out=$(printf '{"n":3,"choices":["b"],"notes":{},"text":"late"}' | python3 -I "$IV_PY" answer --dir "$A") || rc=$?
+    if [ "$rc" = 5 ] && [ "$(printf '%s' "$out" | jq -c '[.status, .answer.source, .answer.text]')" = '["taken","page","page first"]' ] \
+       && [ "$(iv_state "$A" | jq -r '.questions[2].answer.source')" = page ]; then
+      pass "when the page answered first, the conversation is told so and the page's answer stands"
+    else
+      fail "a late answer from the conversation ended with status $rc and '$out'"
+    fi
+    iv_post "$A" "$one" >/dev/null
+    printf '{"n":4,"choices":["a"],"notes":{},"text":"typed first"}' | python3 -I "$IV_PY" answer --dir "$A" >/dev/null 2>&1 || true
+    late=$(curl -s --noproxy '*' -w ' %{http_code}' -X POST -H 'Content-Type: application/json' \
+      -d '{"n":4,"choices":["b"],"notes":{},"text":"late"}' "$(iv_page_url "$A")api/answer")
+    if [ "$(printf '%s' "${late% *}" | jq -c '.answer | [.source, .text]')" = '["conversation","typed first"]' ] && [ "${late##* }" = 409 ]; then
+      pass "when the conversation answered first, the page is told so and the conversation's answer stands"
+    else
+      fail "a late answer from the page got '$late'"
+    fi
+
+    # A server that stopped, here without a chance to clean up after itself.
+    kill -9 "$(jq -r .pid "$A/server.json")"
+    rc=0; out=$(python3 -I "$IV_PY" wait --dir "$A" -n 5 -t 2) || rc=$?
+    if [ "$rc" = 4 ] && [ "$(printf '%s' "$out" | jq -r .status)" = gone ]; then
+      pass "a wait against a server that has stopped ends with its own distinct status"
+    else
+      fail "a wait against a stopped server ended with status $rc and '$out'"
+    fi
+  fi
+
   # ------------------------------------------------------------- the page
   css="$IV_DIR/page.css"
   if grep -q 'font: 20px' "$css" && grep -q 'max-width: 70ch' "$css" \
@@ -437,6 +500,11 @@ s.bind(("", int(sys.argv[1]))); s.listen(); time.sleep(30)' "$taken" &
     fail "the page's remote scripts are not one pinned, integrity-checked diagram library" "$remote"
   fi
   # The page cannot be run here, so this only shows it reads what the server now carries.
+  if grep -q 'a\.source' "$IV_DIR/page.js"; then
+    pass "the page shows where each answer came from"
+  else
+    fail "the page does not show where an answer came from"
+  fi
   if grep -q 'state\.recap' "$IV_DIR/page.js" && grep -q 'q\.divider' "$IV_DIR/page.js"; then
     pass "the page draws the recap and a divider from the state"
   else

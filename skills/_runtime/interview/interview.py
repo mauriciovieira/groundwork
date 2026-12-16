@@ -8,6 +8,11 @@ answers back. One file, standard library only, Python 3.8 or newer.
                                            question; refused once a question has been posted
     interview.py post --dir DIR            read a question as JSON on stdin; print {"n"}
     interview.py wait --dir DIR -n N -t S  print question N's answer; exit 3 if none in S seconds
+                                           (-t 0 only fetches: the answer a page gave while nobody
+                                           waited, or exit 3)
+    interview.py answer --dir DIR          read an answer typed in the conversation as JSON on
+                                           stdin, {"n", "choices", "notes", "text"}, and record it
+                                           on the page; exit 5 if the question already has one
     interview.py end --dir DIR             end the interview; the page says it is over
     interview.py image --dir DIR --file F  show an image file on the page; print {"url"}
     interview.py generate --dir DIR        generate an image from the prompt on stdin through
@@ -78,8 +83,8 @@ IMAGE_NAME = re.compile(r"[0-9a-f]{16}\.(png|jpeg|webp|gif)")
 IMAGE_MODEL = "gpt-image-2.6-flare"
 OPENAI_API = "https://api.openai.com/v1"
 
-# Exit statuses the agent reads.
-WAITING, GONE = 3, 4
+# Exit statuses the agent reads: nothing yet, the server is gone, the question was already answered.
+WAITING, GONE, TAKEN = 3, 4, 5
 
 
 class State:
@@ -252,11 +257,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.send_json(409, {"error": "a recap goes before the first question"})
             return self.send_json(200, {"recap": True})
 
-        if rest == "api/answer":
+        if rest in ("api/answer", "api/conversation-answer"):
             q = self.question(data.get("n") if isinstance(data, dict) else None)
             if q is None:
                 return self.send_json(404, {"error": "no such question"})
-            answer = valid_answer(q, data, "page")
+            answer = valid_answer(q, data, "page" if rest == "api/answer" else "conversation")
             if answer is None:
                 return self.send_json(400, {"error": "choices must be the question's own, one unless it is multiple"})
             code, standing = state.answer(q["n"], answer)
@@ -403,6 +408,19 @@ def cmd_recap(args):
     emit(body)
 
 
+def cmd_answer(args):
+    try:
+        answer = json.load(sys.stdin)
+    except ValueError:
+        sys.exit("an answer is JSON on stdin")
+    code, body = call(args.dir, "POST", "api/conversation-answer", answer)
+    if code == 409:
+        emit({"status": "taken", "answer": body["answer"]}, TAKEN)
+    if code != 200:
+        sys.exit(body.get("error", "the answer was refused"))
+    emit(body)
+
+
 def cmd_wait(args):
     deadline = time.time() + args.t
     while True:
@@ -500,7 +518,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("start").add_argument("--dir")
-    for name in ("post", "recap", "end", "serve"):
+    for name in ("post", "recap", "answer", "end", "serve"):
         sub.add_parser(name).add_argument("--dir", required=True)
     w = sub.add_parser("wait")
     w.add_argument("--dir", required=True)
@@ -515,7 +533,7 @@ def main():
     args = p.parse_args()
     if args.cmd == "serve":
         return serve(args.dir)
-    {"start": cmd_start, "post": cmd_post, "recap": cmd_recap, "wait": cmd_wait, "end": cmd_end,
+    {"start": cmd_start, "post": cmd_post, "recap": cmd_recap, "answer": cmd_answer, "wait": cmd_wait, "end": cmd_end,
      "image": cmd_image, "generate": cmd_generate}[args.cmd](args)
 
 

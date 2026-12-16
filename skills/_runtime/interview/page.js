@@ -62,6 +62,8 @@ function renderRecap(text) {
   return el("section", { class: "recap" }, el("h2", { text: "Recap" }), markdown(text));
 }
 
+const WHERE = { page: "on the page", conversation: "in the conversation" };
+
 function renderAnswered(q) {
   const a = q.answer;
   const list = el("ul");
@@ -75,7 +77,8 @@ function renderAnswered(q) {
     divider(q),
     markdown(q.body),
     list,
-    a.text ? el("p", { text: a.text }) : null);
+    a.text ? el("p", { text: a.text }) : null,
+    el("p", { class: "quiet", text: "Answered " + (WHERE[a.source] || a.source) + "." }));
 }
 
 function renderForm(q) {
@@ -129,8 +132,11 @@ async function send(event, q, form, status) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ n: q.n, choices, notes, text }),
     });
-    if (r.status !== 200 && r.status !== 409) throw new Error((await r.json()).error);
-    status.textContent = "Sent.";
+    const reply = await r.json();
+    if (r.status !== 200 && r.status !== 409) throw new Error(reply.error);
+    status.textContent = r.status === 409
+      ? "Already answered " + (WHERE[reply.answer.source] || reply.answer.source) + "."
+      : "Sent.";
     poll();
   } catch (e) {
     form.querySelector("button").disabled = false;
