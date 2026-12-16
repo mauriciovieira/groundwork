@@ -2,7 +2,10 @@
 """The visual interview: a page on this machine that shows an agent's questions and sends the
 answers back. One file, standard library only, Python 3.8 or newer.
 
-    interview.py start                     start a server; print {"dir", "url", "fresh"}
+    interview.py start [--dir DIR]         print {"dir", "url", "fresh"}: the live server in DIR
+                                           with "fresh" false, else a new one with it true
+    interview.py recap --dir DIR           read Markdown on stdin and put it before the first
+                                           question; refused once a question has been posted
     interview.py post --dir DIR            read a question as JSON on stdin; print {"n"}
     interview.py wait --dir DIR -n N -t S  print question N's answer; exit 3 if none in S seconds
     interview.py end --dir DIR             end the interview; the page says it is over
@@ -12,6 +15,14 @@ answers back. One file, standard library only, Python 3.8 or newer.
 
 A question is {"skill", "body", "multiple", "options": [{"id", "label"}]}. An answer is
 {"choices": [ids], "notes": {id: text}, "text", "source"}.
+
+The server holds the history, and the page only draws what the state carries: {"recap",
+"questions", "over"}. A question carries "divider" (the skill's name) when its skill differs from
+the previous question's, and "answer" once answered. An answer is final: a second one is refused.
+
+start finds a live server only through the DIR the agent passes (the one an earlier start
+printed, which the agent still has in its context). Each agent session therefore has its own
+server, and a DIR that is missing, stale or unreachable starts a new one.
 
 The server listens on loopback only, and every request has to start its path with a secret
 made for this session (feature 0001, ADR 0004). Nothing is written to disk but the session
@@ -74,17 +85,28 @@ WAITING, GONE = 3, 4
 class State:
     def __init__(self):
         self.lock = threading.Lock()
+        self.recap = None
         self.questions = []
         self.images = set()
         self.over = False
 
     def snapshot(self):
         with self.lock:
-            return {"questions": self.questions, "over": self.over}
+            return {"recap": self.recap, "questions": self.questions, "over": self.over}
+
+    def add_recap(self, text):
+        """The recap goes before the first question, so it is refused once there is one."""
+        with self.lock:
+            if self.questions:
+                return False
+            self.recap = text
+            return True
 
     def add_question(self, q):
         with self.lock:
-            q = dict(q, n=len(self.questions) + 1, answer=None)
+            previous = self.questions[-1]["skill"] if self.questions else None
+            divider = q["skill"] if q["skill"] and q["skill"] != previous else None
+            q = dict(q, n=len(self.questions) + 1, divider=divider, answer=None)
             self.questions.append(q)
             return q["n"]
 
@@ -222,6 +244,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.send_json(400, {"error": "a question needs a body and options with an id and a label"})
             return self.send_json(200, {"n": state.add_question(q)})
 
+        if rest == "api/recap":
+            text = data.get("body") if isinstance(data, dict) else None
+            if not (isinstance(text, str) and text.strip()):
+                return self.send_json(400, {"error": "a recap is Markdown text"})
+            if not state.add_recap(text):
+                return self.send_json(409, {"error": "a recap goes before the first question"})
+            return self.send_json(200, {"recap": True})
+
         if rest == "api/answer":
             q = self.question(data.get("n") if isinstance(data, dict) else None)
             if q is None:
@@ -326,7 +356,21 @@ def emit(obj, code=0) -> NoReturn:
     sys.exit(code)
 
 
+def live(d):
+    """Whether the session in d has a server that answers and has not been ended."""
+    info = read_info(d)
+    if info is None:
+        return False
+    try:
+        with OPENER.open(page_url(info) + "api/state", timeout=3) as r:
+            return not json.loads(r.read()).get("over")
+    except (urllib.error.URLError, ConnectionError, OSError, ValueError):
+        return False
+
+
 def cmd_start(args):
+    if args.dir and live(args.dir):
+        emit({"dir": args.dir, "url": page_url(read_info(args.dir)), "fresh": False})
     d = tempfile.mkdtemp(prefix="groundwork-interview-")
     log = open(os.path.join(d, "server.log"), "w")
     subprocess.Popen([sys.executable, "-I", os.path.abspath(__file__), "serve", "--dir", d],
@@ -349,6 +393,13 @@ def cmd_post(args):
     code, body = call(args.dir, "POST", "api/question", question)
     if code != 200:
         sys.exit(body.get("error", "the question was refused"))
+    emit(body)
+
+
+def cmd_recap(args):
+    code, body = call(args.dir, "POST", "api/recap", {"body": sys.stdin.read()})
+    if code != 200:
+        sys.exit(body.get("error", "the recap was refused"))
     emit(body)
 
 
@@ -448,8 +499,8 @@ def cmd_end(args):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("start")
-    for name in ("post", "end", "serve"):
+    sub.add_parser("start").add_argument("--dir")
+    for name in ("post", "recap", "end", "serve"):
         sub.add_parser(name).add_argument("--dir", required=True)
     w = sub.add_parser("wait")
     w.add_argument("--dir", required=True)
@@ -464,7 +515,7 @@ def main():
     args = p.parse_args()
     if args.cmd == "serve":
         return serve(args.dir)
-    {"start": cmd_start, "post": cmd_post, "wait": cmd_wait, "end": cmd_end,
+    {"start": cmd_start, "post": cmd_post, "recap": cmd_recap, "wait": cmd_wait, "end": cmd_end,
      "image": cmd_image, "generate": cmd_generate}[args.cmd](args)
 
 

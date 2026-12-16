@@ -54,6 +54,14 @@ async function drawDiagrams(root) {
 }
 document.getElementById("mermaid").addEventListener("load", () => drawDiagrams(document.body));
 
+function divider(q) {
+  return q.divider ? el("h2", { class: "divider", text: q.divider }) : null;
+}
+
+function renderRecap(text) {
+  return el("section", { class: "recap" }, el("h2", { text: "Recap" }), markdown(text));
+}
+
 function renderAnswered(q) {
   const a = q.answer;
   const list = el("ul");
@@ -64,6 +72,7 @@ function renderAnswered(q) {
     list.append(item);
   }
   return el("section", {},
+    divider(q),
     markdown(q.body),
     list,
     a.text ? el("p", { text: a.text }) : null);
@@ -73,6 +82,7 @@ function renderForm(q) {
   const type = q.multiple ? "checkbox" : "radio";
   const body = markdown(q.body);
   body.id = "q-body";
+  const heading = divider(q);
   const fieldset = el("fieldset", { "aria-labelledby": "q-body" });
   if (q.options.length) {
     fieldset.append(el("p", { class: "quiet", text: q.multiple ? "Choose any." : "Choose one." }));
@@ -89,6 +99,7 @@ function renderForm(q) {
   });
   const status = el("span", { class: "quiet", role: "status" });
   const form = el("form", { "aria-labelledby": "q-body" },
+    heading,
     body,
     fieldset,
     el("label", { class: "free", for: "free", text: "Anything else (optional)" }),
@@ -130,11 +141,11 @@ async function send(event, q, form, status) {
 function render(state) {
   const answered = state.questions.filter((q) => q.answer);
   const pending = state.questions.find((q) => !q.answer);
-  const key = [state.questions.length, answered.length, state.over].join(":");
+  const key = [state.recap ? 1 : 0, state.questions.length, answered.length, state.over].join(":");
   if (key === shown) return;
   shown = key;
 
-  history.replaceChildren(...answered.map(renderAnswered));
+  history.replaceChildren(...(state.recap ? [renderRecap(state.recap)] : []), ...answered.map(renderAnswered));
   drawDiagrams(history);
   if (state.over) {
     current.replaceChildren(el("p", { class: "over", text: "The interview is over. You can close this page." }));

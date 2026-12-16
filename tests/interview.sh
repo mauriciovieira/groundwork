@@ -31,6 +31,13 @@ trap iv_cleanup EXIT
 iv_start() {
   TMPDIR="$iv_tmp" GROUNDWORK_INTERVIEW_FIRST_PORT=$2 python3 -I "$1" start | jq -r .dir
 }
+# iv_post <dir> <json>: the agent's command posts a question; prints its number.
+iv_post() { printf '%s' "$2" | python3 -I "$IV_PY" post --dir "$1" | jq -r .n; }
+# iv_page_answer <dir> <json>: answer the way the page does; prints the status code.
+iv_page_answer() {
+  iv_code -X POST -H 'Content-Type: application/json' -d "$2" "$(iv_page_url "$1")api/answer"
+}
+iv_state() { curl -s --noproxy '*' "$(iv_page_url "$1")api/state"; }
 iv_port() { jq -r .port "$1/server.json"; }
 iv_base_url() { printf 'http://127.0.0.1:%s' "$(iv_port "$1")"; }
 iv_page_url() { printf '%s/%s/' "$(iv_base_url "$1")" "$(jq -r .secret "$1/server.json")"; }
@@ -326,6 +333,89 @@ s.bind(("", int(sys.argv[1]))); s.listen(); time.sleep(30)' "$taken" &
     fi
   fi
 
+  # ---------------------------------------------------------------- history
+  # A server of its own, so what the earlier tests posted does not count.
+  H=$(iv_start "$IV_PY" $((IV_BASE + 60))) || H=""
+  if [ -z "$H" ]; then
+    fail "the history tests could not start a server"
+  else
+    two='{"skill":"survey","body":"%s","multiple":false,"options":[{"id":"a","label":"Alpha"},{"id":"b","label":"Beta"}]}'
+    # shellcheck disable=SC2059
+    iv_post "$H" "$(printf "$two" First)" >/dev/null
+    iv_page_answer "$H" '{"n":1,"choices":["a"],"notes":{},"text":"one"}' >/dev/null
+    # shellcheck disable=SC2059
+    iv_post "$H" "$(printf "$two" Second)" >/dev/null
+    iv_page_answer "$H" '{"n":2,"choices":["b"],"notes":{},"text":"two"}' >/dev/null
+    got=$(iv_state "$H" | jq -c '[.questions[] | [.n, .body, .answer.choices[0], .answer.text]]' 2>/dev/null || true)
+    if [ "$got" = '[[1,"First","a","one"],[2,"Second","b","two"]]' ]; then
+      pass "after two answered questions, the state lists both in order with their answers"
+    else
+      fail "the state after two answers is '$got'"
+    fi
+    # The tab was closed and opened again: a new request sees the same history.
+    if [ "$(iv_state "$H" | jq -c '[.questions[] | .n]')" = "[1,2]" ]; then
+      pass "history is held by the server, so a reloaded tab gets it back"
+    else
+      fail "a second look at the state lost the history"
+    fi
+
+    code=$(iv_page_answer "$H" '{"n":1,"choices":["b"],"notes":{},"text":"changed my mind"}')
+    kept=$(iv_state "$H" | jq -c '[.questions[0].answer.choices[0], .questions[0].answer.text]' 2>/dev/null || true)
+    if [ "$code" = 409 ] && [ "$kept" = '["a","one"]' ]; then
+      pass "an answer sent to a question that already has one is refused and changes nothing"
+    else
+      fail "a second answer to question 1 returned $code and left '$kept'"
+    fi
+
+    # shellcheck disable=SC2059
+    iv_post "$H" "$(printf "$two" Third | sed 's/"survey"/"inception"/')" >/dev/null
+    got=$(iv_state "$H" | jq -c '[.questions[] | .divider]' 2>/dev/null || true)
+    if [ "$got" = '["survey",null,"inception"]' ]; then
+      pass "a question posted under a different skill puts a divider in the state"
+    else
+      fail "the dividers in the state are '$got'"
+    fi
+
+    # ----------------------------------------------------------- starting again
+    here=$(TMPDIR="$iv_tmp" GROUNDWORK_INTERVIEW_FIRST_PORT=$((IV_BASE + 60)) python3 -I "$IV_PY" start --dir "$H")
+    if [ "$(printf '%s' "$here" | jq -c '[.dir, .url, .fresh]')" = "$(jq -nc --arg d "$H" --arg u "$(iv_page_url "$H")" '[$d, $u, false]')" ]; then
+      pass "starting against a live server returns that same server and says it is not new"
+    else
+      fail "starting against a live server returned '$here'"
+    fi
+    elsewhere=$(TMPDIR="$iv_tmp" GROUNDWORK_INTERVIEW_FIRST_PORT=$((IV_BASE + 60)) python3 -I "$IV_PY" start --dir "$iv_tmp/no-such-session")
+    plain=$(TMPDIR="$iv_tmp" GROUNDWORK_INTERVIEW_FIRST_PORT=$((IV_BASE + 60)) python3 -I "$IV_PY" start)
+    if [ "$(printf '%s' "$elsewhere" | jq -r .fresh)" = true ] && [ "$(printf '%s' "$plain" | jq -r .fresh)" = true ] \
+       && [ "$(printf '%s' "$elsewhere" | jq -r .dir)" != "$H" ] && [ "$(printf '%s' "$plain" | jq -r .dir)" != "$H" ]; then
+      pass "a new server, or one that cannot be reached, says it is new"
+    else
+      fail "start said '$elsewhere' and '$plain'"
+    fi
+    for x in "$elsewhere" "$plain"; do python3 -I "$IV_PY" end --dir "$(printf '%s' "$x" | jq -r .dir)" >/dev/null 2>&1 || true; done
+    python3 -I "$IV_PY" end --dir "$H" >/dev/null || true
+  fi
+
+  # ------------------------------------------------------------------ recap
+  R=$(iv_start "$IV_PY" $((IV_BASE + 61))) || R=""
+  if [ -z "$R" ]; then
+    fail "the recap tests could not start a server"
+  else
+    printf '## Decided so far\n\n- the page is local' | python3 -I "$IV_PY" recap --dir "$R" >/dev/null 2>&1 || true
+    iv_post "$R" '{"skill":"survey","body":"Next?","options":[]}' >/dev/null
+    got=$(iv_state "$R" | jq -c '[(keys_unsorted | first), .recap, .questions[0].body]' 2>/dev/null || true)
+    if [ "$got" = '["recap","## Decided so far\n\n- the page is local","Next?"]' ]; then
+      pass "a recap posted to a new page comes first in the state, ahead of the first question"
+    else
+      fail "the state with a recap is '$got'"
+    fi
+    if printf 'too late' | python3 -I "$IV_PY" recap --dir "$R" >/dev/null 2>&1; then
+      fail "a recap was accepted after the first question"
+    else
+      pass "a recap is refused once a question is on the page"
+    fi
+    python3 -I "$IV_PY" end --dir "$R" >/dev/null || true
+  fi
+
   # ------------------------------------------------------------- the page
   css="$IV_DIR/page.css"
   if grep -q 'font: 20px' "$css" && grep -q 'max-width: 70ch' "$css" \
@@ -345,6 +435,12 @@ s.bind(("", int(sys.argv[1]))); s.listen(); time.sleep(30)' "$taken" &
     pass "the page loads the diagram library from one pinned URL with an integrity check"
   else
     fail "the page's remote scripts are not one pinned, integrity-checked diagram library" "$remote"
+  fi
+  # The page cannot be run here, so this only shows it reads what the server now carries.
+  if grep -q 'state\.recap' "$IV_DIR/page.js" && grep -q 'q\.divider' "$IV_DIR/page.js"; then
+    pass "the page draws the recap and a divider from the state"
+  else
+    fail "the page does not read the recap or the dividers from the state"
   fi
   if grep -q 'markdownit({ html: false' "$IV_DIR/page.js"; then
     pass "the page renders Markdown with raw HTML switched off"
