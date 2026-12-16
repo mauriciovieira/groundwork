@@ -65,7 +65,9 @@ ADR 0002 left open.
   where `python3` does, and the conversation covers everyone else.
 - On macOS `/usr/bin/python3` can be a stub that offers to install the Command Line Tools.
   Finding out whether Python is usable must not raise that prompt in the middle of an
-  interview. How is settled during build.
+  interview. Settled in build: `skills/_runtime/interview/available.sh`, plain `sh`, asks
+  `xcode-select -p` (which never prompts) before it runs a `python3` that is the system
+  stub, and does not run that `python3` at all when the answer is no.
 - groundwork writes a route table and no HTTP machinery. The standard library's server is
   not hardened, so loopback plus the secret carry the whole boundary, and limits such as
   request body size are added by hand.

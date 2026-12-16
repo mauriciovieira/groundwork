@@ -38,7 +38,23 @@ interview is over and the server goes away.
 
 Needs `python3` and `curl`. Without them the drive reports the feature not verifiable.
 
+## Is the page available
+
+```
+sh _runtime/interview/available.sh
+```
+
+Prints `available` and exits 0, or prints one line `unavailable: <reason>` and exits 1. The
+interview then happens in the conversation and the agent passes the reason on. It is `sh`
+because `python3` may be what is missing. It reports unavailable for no `python3`, for one
+older than 3.8, and, on macOS, for the system stub without the Command Line Tools, without
+ever running that stub.
+
 ## Known failure modes
+
+- The unavailable case is proven in CI only with stand-ins for `python3` and `xcode-select`.
+  A real Mac without the Command Line Tools is not reproduced there, so the first run on one
+  is the real test.
 
 - A port closed moments ago can still be held by the operating system, so a new session may
   take the port after it. That is the intended "next free port", not a fault.
