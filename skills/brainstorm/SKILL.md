@@ -10,6 +10,7 @@ The user has a fuzzy idea, not a plan. Your job is to make the problem crisp bef
 ## Rules
 
 - Ask **one question at a time**. Wait for the answer before asking the next one. Do not present a numbered list of questions.
+- The questions go to a browser page when the runtime and the repository allow it, as capability 4 in [`../_runtime/RUNTIMES.md`](../_runtime/RUNTIMES.md) describes, and to the conversation otherwise. If you hand off to `inception` or `survey`, the same page carries over.
 - Do not propose a solution, architecture, or implementation approach until the problem itself is crisp: who has this problem, what happens today without a fix, why now, and what "solved" looks like.
 - If the user tries to jump to implementation ("just build X"), gently redirect back to the problem: what is X for, who needs it, what breaks if it doesn't exist.
 - Follow the thread of the user's answers. Don't work through a fixed script - a good answer opens a new question you couldn't have planned for.

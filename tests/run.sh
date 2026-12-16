@@ -210,6 +210,52 @@ else
   fail "RUNTIMES.md does not say how screens and diagrams are shown with and without a key"
 fi
 
+# ------------------------------------------------------------ interview page
+
+group "Interviews on the page"
+
+# Feature 0001: the page is a fourth host capability, on by default, with a degraded path,
+# a written boundary, and two off switches.
+cap=$(awk '/^## 4\. /{n=1} n && /^## [^4]/{exit} n' skills/_runtime/RUNTIMES.md)
+missing=""
+for phrase in '## 4. Show an interview on a page' '**Degraded path:**' \
+  'a single confirmation stays in the conversation' '"visual_interview": false' '"ask me here"' \
+  'use the page' 'the closing goes to the page'; do
+  printf '%s' "$cap" | grep -qF -- "$phrase" || missing="$missing [$phrase]"
+done
+check_empty "RUNTIMES.md describes the page as capability 4, its boundary and its off switches" "$missing"
+if grep -q '^Four capabilities' skills/_runtime/RUNTIMES.md; then
+  pass "RUNTIMES.md counts four capabilities"
+else
+  fail "RUNTIMES.md still counts three capabilities"
+fi
+if grep -q '\.\./_runtime/RUNTIMES\.md' skills/interview-loop/SKILL.md \
+   && grep -q 'capability 4' skills/interview-loop/SKILL.md; then
+  pass "interview-loop points at the page's capability"
+else
+  fail "interview-loop does not point at capability 4 in RUNTIMES.md"
+fi
+check_empty "brainstorm, setup, inception and to-issues point at the page's capability" \
+  "$(for s in brainstorm setup inception to-issues; do
+       grep -q 'capability 4 in \[`\.\./_runtime/RUNTIMES\.md`\]' "skills/$s/SKILL.md" || echo "$s"
+     done)"
+if printf '%s' "$cap" | grep -q 'carries across hand-offs' \
+   && printf '%s' "$cap" | tr '\n' ' ' | grep -q 'The page ends when the chain reaches a skill that does not interview'; then
+  pass "RUNTIMES.md says when the page carries over to the next skill and when it ends"
+else
+  fail "RUNTIMES.md does not say when the page carries over and when it ends"
+fi
+if awk '/^```json/{n++; next} n==1 && /^```/{exit} n==1' skills/setup/SKILL.md | grep -q '"visual_interview"'; then
+  pass "setup's config shape lists visual_interview"
+else
+  fail "setup's config shape does not list visual_interview"
+fi
+if grep -q 'Four things do depend on the host' README.md && grep -q 'python3' README.md; then
+  pass "the README lists four host-dependent things and names python3"
+else
+  fail "the README does not list four host-dependent things or does not name python3"
+fi
+
 # ------------------------------------------------------------- vendored code
 
 group "Vendored code"

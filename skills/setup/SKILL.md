@@ -43,7 +43,7 @@ Show the user what was detected (or that nothing was found) and let them correct
 
 ## 3. Ask, one topic at a time
 
-Ask about each of these in turn. Do not batch them into a single wall-of-text question; this is a one-time setup, not a full survey, but each choice deserves its own moment.
+Ask about each of these in turn. Do not batch them into a single wall-of-text question; this is a one-time setup, not a full survey, but each choice deserves its own moment. They are a sequence of questions, so they go to a browser page when the runtime allows it, as capability 4 in [`../_runtime/RUNTIMES.md`](../_runtime/RUNTIMES.md) describes; with no config yet, the page is on unless the person says "ask me here".
 
 **Issue tracker.** Where should `to-issues` create work items?
 - `github`: uses `gh issue create`. Check `gh auth status` and that the current directory is inside a repo with a GitHub remote; tell the user plainly if either check fails, rather than silently falling back.
@@ -80,6 +80,7 @@ Full shape of the file:
   "triage_labels": [],
   "triage_role_labels": {},
   "rules_file": "claude",
+  "visual_interview": true,
   "openai_api_key_env": "OPENAI_API_KEY",
   "project_type": "existing",
   "detected_stack": {
@@ -91,7 +92,7 @@ Full shape of the file:
 }
 ```
 
-Adjust fields to what was chosen. For `tracker: "github"`, you may add a `"github": {"repo": "owner/name"}` block detected from the remote. For `tracker: "linear"`, add `"linear": {"team": "..."}` if the user gave one. `triage_role_labels` only needs entries for roles whose label differs from its own name - leave it `{}` if none do. `openai_api_key_env` is present only when the person consented to generated images; it holds a variable's name, never a key. Never write secrets into this file.
+Adjust fields to what was chosen. For `tracker: "github"`, you may add a `"github": {"repo": "owner/name"}` block detected from the remote. For `tracker: "linear"`, add `"linear": {"team": "..."}` if the user gave one. `triage_role_labels` only needs entries for roles whose label differs from its own name - leave it `{}` if none do. `visual_interview` is `true` unless the person wants interviews to stay in the conversation; an absent key also means on. `openai_api_key_env` is present only when the person consented to generated images; it holds a variable's name, never a key. Never write secrets into this file.
 
 One more optional block, `verify`, records where this repository's verification CLI and its evidence directory live, with both paths relative to `docs_dir`:
 

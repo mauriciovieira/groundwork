@@ -276,7 +276,7 @@ groundwork itself - every `SKILL.md`, command, and this README - is written in E
 
 ## Running on something other than Claude Code
 
-The skills are plain prose and name no runtime's tools or environment variables, so any agent that can load a skill can execute them. Three things do depend on the host: loading a sibling skill during a hand-off, running independent workers in their own contexts, and giving a parallel writer its own worktree. [`skills/_runtime/RUNTIMES.md`](skills/_runtime/RUNTIMES.md) says what each is for and what to do when the runtime has no primitive for it. Every degraded path is slower but never wrong, with one exception: parallel writers without worktree isolation must fall back to sequential building, because writers sharing a directory corrupt each other.
+The skills are plain prose and name no runtime's tools or environment variables, so any agent that can load a skill can execute them. Four things do depend on the host: loading a sibling skill during a hand-off, running independent workers in their own contexts, giving a parallel writer its own worktree, and showing an interview on a browser page, which needs `python3` 3.8 or newer and nothing else. [`skills/_runtime/RUNTIMES.md`](skills/_runtime/RUNTIMES.md) says what each is for and what to do when the runtime has no primitive for it. Every degraded path is slower but never wrong, with one exception: parallel writers without worktree isolation must fall back to sequential building, because writers sharing a directory corrupt each other.
 
 **On Codex specifically:** the manifest declares `"skills": "./skills/"`, which is how the
 documented plugin schema exposes a plugin's skills. An earlier plan for this work also called

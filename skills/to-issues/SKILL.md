@@ -49,6 +49,8 @@ For every slice, work out:
 
 Show the user the full breakdown as a numbered list (Title, Type, Blocked-by, Covers, Finish-condition, Verifies) before creating anything. Then ask about granularity ("is any of these too big, too small, or wrong to cut here?"), about the dependency graph ("did I get the blocking order right?"), and about the finish conditions ("would each of these be unarguable when it lands?"). Iterate on the list until the user approves it - don't create issues from a list they haven't confirmed.
 
+These questions are a sequence, so they go to a browser page when the runtime and the repository allow it, as capability 4 in [`../_runtime/RUNTIMES.md`](../_runtime/RUNTIMES.md) describes, with the breakdown shown above them. The approval itself follows the boundary described there.
+
 ## 6. Create the items
 
 Once approved, create the items in dependency order (blockers before what they block), in the tracker named by `config.json`'s `tracker` field. The slicing, tagging, and quiz above are identical regardless of destination - only this step differs:
