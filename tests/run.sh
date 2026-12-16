@@ -185,6 +185,31 @@ else
   fail "the scan's exemption is wrong: it found '$found'"
 fi
 
+# ----------------------------------------------------------- generated images
+
+group "Generated images"
+
+# Feature 0002: the config names the key's variable, never its value, and setup's
+# one sentence is the consent, so it has to say where the description goes and the cost.
+if awk '/^```json/{n++; next} n==1 && /^```/{exit} n==1' skills/setup/SKILL.md | grep -q '"openai_api_key_env"'; then
+  pass "setup's config shape lists openai_api_key_env"
+else
+  fail "setup's config shape does not list openai_api_key_env"
+fi
+if grep -q 'OpenAI' skills/setup/SKILL.md && grep -q 'paid call' skills/setup/SKILL.md \
+   && grep -q 'OPENAI_API_KEY' skills/setup/SKILL.md; then
+  pass "setup names OpenAI, proposes OPENAI_API_KEY, and says each image is a paid call"
+else
+  fail "setup does not tell the person where images go and that each one is paid"
+fi
+if grep -q 'a screen is a generated image' skills/_runtime/RUNTIMES.md \
+   && grep -q 'a screen is a static HTML mockup' skills/_runtime/RUNTIMES.md \
+   && grep -q 'Diagrams stay `mermaid`' skills/_runtime/RUNTIMES.md; then
+  pass "RUNTIMES.md says screens are generated with a key, mockups without, and diagrams stay mermaid"
+else
+  fail "RUNTIMES.md does not say how screens and diagrams are shown with and without a key"
+fi
+
 # ------------------------------------------------------------- vendored code
 
 group "Vendored code"

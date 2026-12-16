@@ -60,6 +60,12 @@ Ask about each of these in turn. Do not batch them into a single wall-of-text qu
 - `claude` (default): groundwork writes `CLAUDE.md` at the repo root. Right choice for a Claude-only repo.
 - `agents`: for a multi-tool repo (Cursor, Codex, Copilot, etc. also read this repo). groundwork writes `AGENTS.md` as the portable source of truth, plus a thin `CLAUDE.md` whose body is `@AGENTS.md` and nothing else except any Claude-specific overrides. Never duplicate rule content across the two files - if a rule applies to every tool, it lives only in `AGENTS.md`.
 
+**Generated images.** Whether the interview page may show screens and logos as images generated through OpenAI. First check whether `OPENAI_API_KEY` is set and not empty in the environment, without printing or reading out its value.
+- Set: propose it, so the person only confirms. Ask in one sentence: "Use `OPENAI_API_KEY` to generate interview images through OpenAI? Each screen or logo shown as an image sends a short description of it to OpenAI, and each image is a paid call." Yes records that name; no records nothing.
+- Not set: say the same sentence about what leaves the machine and the cost, and ask for the name of the variable that holds the key, or "none".
+
+Answering with a name is the consent for this repository; nothing asks again per session or per image. Record only the variable's name as `openai_api_key_env`, never its value, and leave the field out when there is none. groundwork sets no spending limit: if one is wanted, it is set in the OpenAI account.
+
 ## 4. Write the config
 
 If `docs/groundwork/config.json` doesn't exist yet, create the docs directory and write it fresh with every field below. If it already exists (a reconfigure, or the backfill from step 1), **update it in place**: merge only the fields that changed - the ones the user just answered, or `project_type`/`detected_stack` on a backfill - and leave every other existing field exactly as it was. Never regenerate the whole file from this template over an existing config; that's how a backfill run would silently clobber someone's `tracker`, `docs_dir`, `triage_labels`, or `rules_file`.
@@ -74,6 +80,7 @@ Full shape of the file:
   "triage_labels": [],
   "triage_role_labels": {},
   "rules_file": "claude",
+  "openai_api_key_env": "OPENAI_API_KEY",
   "project_type": "existing",
   "detected_stack": {
     "language": "...",
@@ -84,7 +91,7 @@ Full shape of the file:
 }
 ```
 
-Adjust fields to what was chosen. For `tracker: "github"`, you may add a `"github": {"repo": "owner/name"}` block detected from the remote. For `tracker: "linear"`, add `"linear": {"team": "..."}` if the user gave one. `triage_role_labels` only needs entries for roles whose label differs from its own name - leave it `{}` if none do. Never write secrets into this file.
+Adjust fields to what was chosen. For `tracker: "github"`, you may add a `"github": {"repo": "owner/name"}` block detected from the remote. For `tracker: "linear"`, add `"linear": {"team": "..."}` if the user gave one. `triage_role_labels` only needs entries for roles whose label differs from its own name - leave it `{}` if none do. `openai_api_key_env` is present only when the person consented to generated images; it holds a variable's name, never a key. Never write secrets into this file.
 
 One more optional block, `verify`, records where this repository's verification CLI and its evidence directory live, with both paths relative to `docs_dir`:
 

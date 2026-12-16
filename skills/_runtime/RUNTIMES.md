@@ -57,6 +57,29 @@ also create one by hand.
 back to sequential building in the main tree. Parallel writers in one directory corrupt each
 other, so this is the one case where the degraded path is mandatory rather than a preference.
 
+## Images in an interview
+
+When an interview on the page offers a screen as an alternative (a mockup or wireframe of an
+interface), how it is drawn depends on `openai_api_key_env` in `docs/groundwork/config.json`
+(feature 0002):
+
+- **With a key** (the field names a variable that is set): a screen is a generated image,
+  and it replaces the HTML mockup rather than sitting beside it. Pipe a prompt that describes
+  the screen to `python3 skills/_runtime/interview/interview.py generate --dir <dir>` (add
+  `--size 1024x1536` for a phone screen). It prints `{"url": ...}`; put the image in the
+  question's Markdown as `![what it shows](<url>)`. The command reads the key from the
+  variable itself: never pass the key, print it, or put it in a prompt.
+- **Without a key**: a screen is a static HTML mockup in the page's isolated frame, and
+  nothing leaves the machine.
+- Diagrams stay `mermaid` blocks with a key or without one. They never go to the image API.
+
+With a key, the one line that announces the page also says that images are generated through
+OpenAI with the named variable, and that saying "no images" turns that off for the session.
+
+To show an image file that already exists, `interview.py image --dir <dir> --file <path>`
+registers it and prints its URL the same way. The page serves only images registered like
+this.
+
 ## Distribution
 
 `skills/` is the whole install surface. Nothing inside it refers to a specific runtime's
