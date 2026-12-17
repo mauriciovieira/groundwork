@@ -1,6 +1,6 @@
 {
   "name": "groundwork",
-  "version": "2.5.0",
+  "version": "2.5.1",
   "description": "Spec-driven development framework: Socratic discovery, PRDs, ADRs, tracer-bullet issues, TDD execution, and review.",
   "author": {
     "name": "Mauricio Vieira",

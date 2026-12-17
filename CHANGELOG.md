@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## [2.5.1] - 2026-12-17
+
+### Fixed
+
+- release on the push that merges a pull request ([#37](https://github.com/mauriciovieira/groundwork/pull/37))
+
 ## [2.5.0] - 2026-12-17
 
 ### Added
