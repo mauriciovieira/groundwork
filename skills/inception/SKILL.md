@@ -14,6 +14,8 @@ Read `docs/groundwork/config.json`. If it doesn't exist, don't stop - bootstrap 
 
 This skill stays in product discovery: vision, personas, scope, goals, non-goals, MVP sequencing. It does not require or produce a stack decision, and it must not invent one. Capture technical constraints only when the user states them as an actual product requirement (e.g. "must work offline", "must integrate with our existing SSO") - record them under Goals or in the Does / Does not table, whichever fits, not as an invented technical section. Choosing an application framework, database, or deployment target is out of scope here. That happens later, in `survey`, and is recorded as ADRs before `to-issues` will proceed.
 
+Each step below is a sequence of questions. They go to a browser page when the runtime and the repository allow it, as capability 4 in [`../_runtime/RUNTIMES.md`](../_runtime/RUNTIMES.md) describes, and to the conversation otherwise; a page opened by `brainstorm` carries over.
+
 ## 1. Vision
 
 Get to a one-paragraph vision statement with the user: for whom, what need, what it is, how it's different from doing nothing (or from the obvious alternative). Don't accept a vague vision - if the user's first answer is generic, push once for specifics before moving on.

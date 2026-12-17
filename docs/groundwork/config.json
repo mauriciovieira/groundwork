@@ -7,10 +7,10 @@
   "rules_file": "claude",
   "project_type": "existing",
   "detected_stack": {
-    "language": "markdown and POSIX sh",
+    "language": "markdown, POSIX sh, and Python 3.8+ (the interview server, standard library only)",
     "framework": "Claude Code / Codex plugin",
     "package_manager": "none",
-    "notes": "No runtime. The deliverable is the skills tree itself, loaded by an agent. jq and perl are the only external tools."
+    "notes": "The deliverable is the skills tree itself, loaded by an agent. The interview page runs a local Python server that ships with it; nothing else runs. jq and perl are the external tools of the tests and scripts, and python3 is the page's only prerequisite."
   },
   "github": {
     "repo": "mauriciovieira/groundwork"

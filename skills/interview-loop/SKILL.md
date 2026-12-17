@@ -16,6 +16,10 @@ This is the interview technique itself, factored out so more than one orchestrat
 5. When an answer reveals a new branch you hadn't asked about, follow it before returning to your original thread. A good answer should redirect you, not just fill in a blank.
 6. Track decisions as they land, tagging each one by what it affects: goal/scope/acceptance-criteria, an architectural or process decision with real tradeoffs, or a domain term worth naming. Hand this tagging to the calling orchestrator as you go - it's the one writing files.
 
+## Where the questions appear
+
+A sequence of questions goes to a browser page on this machine by default, where the runtime and the repository allow it, and to the conversation otherwise. How to open the page, post each question, wait for the answer, and when to fall back is capability 4 in [`../_runtime/RUNTIMES.md`](../_runtime/RUNTIMES.md). The loop above does not change: the page shows the same one question at a time, and every question is also written in full in the conversation.
+
 ## Stop condition
 
 Stop when the design survives: you can no longer find an unresolved branch, or the user explicitly says it's good enough. Don't manufacture more questions once genuine ambiguity runs out - the goal is a sharp design, not a long transcript.

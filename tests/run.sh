@@ -149,7 +149,9 @@ group "Typography"
 # The glyphs are named by codepoint rather than pasted, so this file does not
 # trip its own check. -CSD is required: without it perl reads bytes and a
 # chr() above 255 can never match.
-GLYPHS=$(perl -CSD -ne '
+# glyph_scan <file>...: one "file:line: glyph" per banned glyph found.
+glyph_scan() {
+  perl -CSD -ne '
   my @bad = (
     [0x2014,"em dash"], [0x2013,"en dash"], [0x2011,"non-breaking hyphen"],
     [0x201C,"left curly quote"], [0x201D,"right curly quote"],
@@ -161,8 +163,151 @@ GLYPHS=$(perl -CSD -ne '
   for my $b (@bad) {
     print "$ARGV:$.: $b->[1]\n" if index($_, chr($b->[0])) >= 0;
   }
-' $(tracked_text) 2>/dev/null || true)
+' "$@" 2>/dev/null || true
+}
+# Third-party code is byte-identical to its upstream release, so it is not this
+# project's prose, and this one directory is all the scan skips (project ADR 0002).
+VENDOR=skills/_runtime/interview/vendor
+prose_files() { grep -v "^$VENDOR/" || true; }
+GLYPHS=$(glyph_scan $(tracked_text | prose_files))
 check_empty "no banned punctuation glyphs in tracked files" "$GLYPHS"
+
+# A glyph planted in vendor/, in another directory named vendor, and in a skill.
+# \342\200\224 is an em dash in UTF-8.
+t=$(mktemp -d "${TMPDIR:-/tmp}/glyphs.XXXXXX")
+mkdir -p "$t/$VENDOR" "$t/vendor"
+for f in "$VENDOR/lib.js" vendor/lib.js skills/x.md; do printf 'a \342\200\224 b\n' > "$t/$f"; done
+found=$(cd "$t" && glyph_scan $(printf '%s\n' "$VENDOR/lib.js" vendor/lib.js skills/x.md | prose_files) | cut -d: -f1 | tr '\n' ' ')
+rm -rf "$t"
+if [ "$found" = "vendor/lib.js skills/x.md " ]; then
+  pass "the scan skips $VENDOR and still finds a glyph anywhere else"
+else
+  fail "the scan's exemption is wrong: it found '$found'"
+fi
+
+# ----------------------------------------------------------- generated images
+
+group "Generated images"
+
+# Feature 0002: the config names the key's variable, never its value, and setup's
+# one sentence is the consent, so it has to say where the description goes and the cost.
+if awk '/^```json/{n++; next} n==1 && /^```/{exit} n==1' skills/setup/SKILL.md | grep -q '"openai_api_key_env"'; then
+  pass "setup's config shape lists openai_api_key_env"
+else
+  fail "setup's config shape does not list openai_api_key_env"
+fi
+if grep -q 'which fields (tracker, docs location, triage labels, rules file, the interview page, generated images)' skills/setup/SKILL.md; then
+  pass "reconfiguring with setup offers the interview page and generated images"
+else
+  fail "setup's reconfigure list leaves out the interview page or generated images"
+fi
+if grep -q 'leave out `openai_api_key_env` unless the person named a variable' skills/setup/SKILL.md; then
+  pass "setup writes the image key's variable only when the person named one"
+else
+  fail "setup's config shape would write consent to generated images that nobody gave"
+fi
+if grep -q 'OpenAI' skills/setup/SKILL.md && grep -q 'paid call' skills/setup/SKILL.md \
+   && grep -q 'OPENAI_API_KEY' skills/setup/SKILL.md; then
+  pass "setup names OpenAI, proposes OPENAI_API_KEY, and says each image is a paid call"
+else
+  fail "setup does not tell the person where images go and that each one is paid"
+fi
+imgs=$(awk '/^## Mockups and images in an interview/{n=1; next} n && /^## /{exit} n' skills/_runtime/RUNTIMES.md | tr '\n' ' ' | tr -s ' ')
+missing=""
+for phrase in '"html"' 'empty sandbox' 'Mockups are static' \
+  'An image inside the HTML must be one registered' \
+  'a logo suggestion is a generated image' 'a logo suggestion is SVG the agent writes' \
+  'exits 6' '"use images"' '"no images"' 'for the rest of the session' \
+  'docs/groundwork/features/NNNN-slug/images/' 'copy `path`' \
+  'while a page is open, at the top of the next question' \
+  'whether it is set is for `generate` to find out' 'For an alternative, which has no Markdown'; do
+  printf '%s' "$imgs" | grep -qF -- "$phrase" || missing="$missing [$phrase]"
+done
+check_empty "RUNTIMES.md says how to send HTML, show logos, fall back when generation fails, and keep an image" "$missing"
+if grep -q 'a screen is a generated image' skills/_runtime/RUNTIMES.md \
+   && grep -q 'a screen is a static HTML mockup' skills/_runtime/RUNTIMES.md \
+   && grep -q 'Diagrams stay `mermaid`' skills/_runtime/RUNTIMES.md; then
+  pass "RUNTIMES.md says screens are generated with a key, mockups without, and diagrams stay mermaid"
+else
+  fail "RUNTIMES.md does not say how screens and diagrams are shown with and without a key"
+fi
+
+# ------------------------------------------------------------ interview page
+
+group "Interviews on the page"
+
+# Feature 0001: the page is a fourth host capability, on by default, with a degraded path,
+# a written boundary, and two off switches.
+cap=$(awk '/^## 4\. /{n=1} n && /^## [^4]/{exit} n' skills/_runtime/RUNTIMES.md)
+missing=""
+for phrase in '## 4. Show an interview on a page' '**Degraded path:**' \
+  'a single confirmation stays in the conversation' '"visual_interview": false' '"ask me here"' \
+  'use the page' 'the closing goes to the page' \
+  'say in one line that the questions are on a page at that URL' \
+  'Also write the question in full in the' '`loaded --dir <dir> -t 30`' \
+  'Wait about 30 minutes in all' 'post the recap, and ask the pending question again' \
+  'History on the page is read-only' 'To change an earlier answer the person says so' \
+  'An answer that arrives from the page counts as "use the page"' \
+  'from the repository root, whose name the page shows'; do
+  printf '%s' "$cap" | grep -qF -- "$phrase" || missing="$missing [$phrase]"
+done
+check_empty "RUNTIMES.md describes the page as capability 4, its boundary, its off switches, the mirrored question, the browser and wait limits, the restart and read-only history" "$missing"
+if grep -q '^Four capabilities' skills/_runtime/RUNTIMES.md; then
+  pass "RUNTIMES.md counts four capabilities"
+else
+  fail "RUNTIMES.md still counts three capabilities"
+fi
+if grep -q '\.\./_runtime/RUNTIMES\.md' skills/interview-loop/SKILL.md \
+   && grep -q 'capability 4' skills/interview-loop/SKILL.md; then
+  pass "interview-loop points at the page's capability"
+else
+  fail "interview-loop does not point at capability 4 in RUNTIMES.md"
+fi
+check_empty "brainstorm, setup, inception and to-issues point at the page's capability" \
+  "$(for s in brainstorm setup inception to-issues; do
+       grep -q 'capability 4 in \[`\.\./_runtime/RUNTIMES\.md`\]' "skills/$s/SKILL.md" || echo "$s"
+     done)"
+if printf '%s' "$cap" | grep -q 'carries across hand-offs' \
+   && printf '%s' "$cap" | tr '\n' ' ' | grep -q 'The page ends when the chain reaches a skill that does not interview'; then
+  pass "RUNTIMES.md says when the page carries over to the next skill and when it ends"
+else
+  fail "RUNTIMES.md does not say when the page carries over and when it ends"
+fi
+if awk '/^```json/{n++; next} n==1 && /^```/{exit} n==1' skills/setup/SKILL.md | grep -q '"visual_interview"'; then
+  pass "setup's config shape lists visual_interview"
+else
+  fail "setup's config shape does not list visual_interview"
+fi
+if grep -q 'Four things do depend on the host' README.md && grep -q 'python3' README.md; then
+  pass "the README lists four host-dependent things and names python3"
+else
+  fail "the README does not list four host-dependent things or does not name python3"
+fi
+
+# ------------------------------------------------------------- vendored code
+
+group "Vendored code"
+
+# Every file in vendor/ is listed in vendor.txt with its checksum, under a comment
+# naming its version and source. A file that is not listed is not third-party code.
+sha256() { { sha256sum "$1" 2>/dev/null || shasum -a 256 "$1"; } | cut -d' ' -f1; }
+listed=$(awk '!/^#/ && NF {print $2}' "$VENDOR.txt" 2>/dev/null | sort)
+present=$(git ls-files "$VENDOR" | sed "s|^$VENDOR/||" | sort)
+if [ -n "$present" ] && [ "$listed" = "$present" ]; then
+  pass "every vendored file is recorded in $VENDOR.txt, and nothing else is in $VENDOR"
+else
+  fail "$VENDOR and $VENDOR.txt disagree" "in $VENDOR: $present" "recorded: $listed"
+fi
+check_empty "every vendored file matches the checksum recorded for it" \
+  "$(for f in $present; do
+       [ "$(awk -v f="$f" '!/^#/ && $2 == f {print $1}' "$VENDOR.txt")" = "$(sha256 "$VENDOR/$f")" ] || echo "$f"
+     done)"
+if grep -Eq '^# .+ [0-9]+\.[0-9]+\.[0-9]+' "$VENDOR.txt" 2>/dev/null \
+   && grep -q '^# https://' "$VENDOR.txt"; then
+  pass "$VENDOR.txt names the pinned version and where it came from"
+else
+  fail "$VENDOR.txt does not name a version and a source"
+fi
 
 # --------------------------------------------------------------------- README
 
@@ -510,5 +655,7 @@ if grep -q 'verify --sync' skills/build/SKILL.md; then
 else
   fail "verify claims build runs --sync, and build never does"
 fi
+
+. tests/interview.sh
 
 report
