@@ -23,8 +23,9 @@ When generation cannot be had, `generate` exits 6 with one line on stdout,
 named but empty (no connection is opened), a call that cannot be made, an HTTP error from the
 API (its message is the reason, except for a refused key, which says only that it was refused,
 because the API may quote part of the key), and an answer that is not an image. The agent reads
-the status, says the reason in one line, draws as it does without a key for the rest of the
-session, and does not call again until the person says "use images".
+the status, says the reason in one line (in the conversation, and on the page at the top of
+the next question, with "use images" as the way back), draws as it does without a key for the
+rest of the session, and does not call again until the person says "use images".
 
 ## How a person gets here
 

@@ -7,9 +7,10 @@ to the agent.
 
 A server and its page, where every skill that interviews asks its questions by default
 (capability 4 in `skills/_runtime/RUNTIMES.md`). The agent starts a server, posts one
-question at a time, and waits for the answer. The page shows the question with its
-alternatives (one or several, as the agent declared), a note per alternative and a free-text
-field, and sends the answer back. Ending the interview tells the page it is over, and the
+question at a time, and waits for the answer. The page's heading and tab title name the
+repository the server was started from. The page shows the question with its alternatives
+(one or several, as the agent declared, and "Choose one or more." when several may be
+chosen), a note per alternative and a free-text field, and sends the answer back. Ending the interview tells the page it is over, and the
 server then stops and removes its session directory.
 
 The page keeps the interview's history, held by the server, so reloading the tab brings it
@@ -50,8 +51,10 @@ page or its API; it never becomes part of the page's own document. The frame inh
 content policy, which is why it can load only what the server serves. Inside it, inline CSS and
 inline SVG show, and so does an image registered with `image` or `generate`, by the relative URL
 those commands print (`images/<name>`). An image from a `data:` URL or from another site does
-not. Mockups are static. The question's frame is 24em tall and an alternative's 16em, and the
-person can drag either taller.
+not. Mockups are static. Each frame is captioned "Mockup drawn by the agent", and an image
+`generate` made is captioned "Image generated through OpenAI" wherever the Markdown shows it
+(the state lists those images as `generated`). The question's frame is 24em tall and an
+alternative's 16em, and the person can drag either taller.
 
 The server listens on loopback only, on port 33333 or the next free one. Every request has to
 start its path with a secret made for that session; anything else is refused.
@@ -63,6 +66,8 @@ Through any skill that interviews: `survey`, `triage`, `verify`,
 step of `to-issues`. The agent opens the page, says in one line where it is and that "ask me
 here" keeps the questions in the conversation, and also writes each question in full in the
 conversation. One page carries across hand-offs within a session, with a divider per skill.
+When no browser loads the page within 30 seconds the questions move to the conversation; the
+person brings them back by saying "use the page" or by answering on the page.
 `"visual_interview": false` in `docs/groundwork/config.json` turns the page off for the
 repository; an absent key means on.
 
