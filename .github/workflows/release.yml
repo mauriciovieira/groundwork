@@ -1,12 +1,15 @@
 name: Release
 
 on:
-  # pull_request_target (not pull_request) so GITHUB_TOKEN gets write access
-  # and secrets even when the merged PR came from a fork. Safe here: every
-  # step below operates on main's own content (checkout ref: main) and never
-  # checks out or executes code from the PR branch itself.
-  pull_request_target:
-    types: [closed]
+  # A merge is a push to main, so this runs on that push and reads the merged
+  # pull request from the API. It used to run on pull_request_target, which
+  # GitHub now blocks in public repositories by default: the run ended in
+  # startup_failure before any job started. A push runs main's own workflow
+  # and content with write access, fork or not, and never the PR branch's code.
+  # Pushes made with GITHUB_TOKEN start no workflow, so the release commit
+  # below does not trigger this again; a push that merged no pull request (a
+  # direct push to main) releases nothing.
+  push:
     branches: [main]
 
 concurrency:
@@ -18,8 +21,35 @@ permissions:
   pull-requests: read
 
 jobs:
+  find:
+    runs-on: ubuntu-latest
+    outputs:
+      number: ${{ steps.pr.outputs.number }}
+      labels: ${{ steps.pr.outputs.labels }}
+    steps:
+      - name: Find the pull request this push merged
+        id: pr
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          # Only a pull request whose merge commit is this push's head counts,
+          # so a commit that merely belongs to some pull request does not.
+          PR=$(gh api "repos/$REPO/commits/$SHA/pulls" \
+            | jq -c --arg sha "$SHA" '[.[] | select(.merged_at != null and .merge_commit_sha == $sha)] | first // empty')
+          if [ -z "$PR" ]; then
+            echo "No pull request was merged as $SHA; nothing to release."
+            exit 0
+          fi
+          echo "number=$(jq -r .number <<< "$PR")" >> "$GITHUB_OUTPUT"
+          echo "labels=$(jq -c '[.labels[].name]' <<< "$PR")" >> "$GITHUB_OUTPUT"
+
   release:
-    if: github.event.pull_request.merged == true
+    needs: find
+    if: needs.find.outputs.number != ''
     runs-on: ubuntu-latest
     steps:
       - name: Checkout main
@@ -36,7 +66,7 @@ jobs:
       - name: Determine bump type
         id: bumptype
         env:
-          LABELS: ${{ toJson(github.event.pull_request.labels.*.name) }}
+          LABELS: ${{ needs.find.outputs.labels }}
         run: |
           set -euo pipefail
 
@@ -84,7 +114,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          PR_NUMBER="${{ github.event.pull_request.number }}"
+          PR_NUMBER="${{ needs.find.outputs.number }}"
           PR_LINK="[#${PR_NUMBER}](https://github.com/${{ github.repository }}/pull/${PR_NUMBER})"
 
           FEATURES=""
