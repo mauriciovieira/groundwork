@@ -2,8 +2,8 @@
 // The interview page. A question's body is Markdown, rendered with raw HTML switched off, so
 // any tag the agent sends shows as text; everything else the agent sent is put on the page as
 // text, never as markup. The one exception is the "html" of a question or an alternative, which
-// is shown in a sandboxed frame, apart from the page. Every request is relative, so it carries the session secret that
-// starts this page's path.
+// is shown in a sandboxed frame, apart from the page. Every request is relative, so it carries
+// the session secret that starts this page's path.
 
 const history = document.getElementById("history");
 const current = document.getElementById("current");

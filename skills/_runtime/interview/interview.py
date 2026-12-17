@@ -636,8 +636,9 @@ def main():
     args = p.parse_args()
     if args.cmd == "serve":
         return serve(args.dir)
-    {"start": cmd_start, "post": cmd_post, "recap": cmd_recap, "answer": cmd_answer, "loaded": cmd_loaded, "wait": cmd_wait, "end": cmd_end,
-     "image": cmd_image, "generate": cmd_generate}[args.cmd](args)
+    {"start": cmd_start, "post": cmd_post, "recap": cmd_recap, "answer": cmd_answer,
+     "loaded": cmd_loaded, "wait": cmd_wait, "end": cmd_end, "image": cmd_image,
+     "generate": cmd_generate}[args.cmd](args)
 
 
 if __name__ == "__main__":

@@ -110,12 +110,12 @@ question already had an answer.
    new page, post the recap, and ask the pending question again.
 
 The boundary: a sequence of questions goes to the page, and
-a single confirmation stays in the conversation. One exception: while a page is open, the closing goes to the page too (the
-summary of what changed and the confirmation of the hand-off), and only then
-`end --dir <dir>` ends it. Within one session the same page carries across hand-offs between
-skills that interview: pass the same `--dir`, and each skill posts under its own name, which
-the page marks with a divider. The page ends when the chain reaches a skill that does not
-interview, or when the person declines the hand-off.
+a single confirmation stays in the conversation. One exception: while a page is open,
+the closing goes to the page too (the summary of what changed and the confirmation of the
+hand-off), and only then `end --dir <dir>` ends it. Within one session the same page
+carries across hand-offs between skills that interview: pass the same `--dir`, and each
+skill posts under its own name, which the page marks with a divider. The page ends when the
+chain reaches a skill that does not interview, or when the person declines the hand-off.
 
 History on the page is read-only. To change an earlier answer the person says so in the
 current one, and the agent reopens that branch the normal way, superseding an ADR where one
