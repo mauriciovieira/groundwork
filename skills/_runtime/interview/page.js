@@ -42,8 +42,10 @@ function markdown(text) {
 // frame cannot reach this page or its API; it never becomes part of this page's own document.
 function frame(html, label) {
   if (typeof html !== "string") return null;
+  // An alternative can show a generated image only through its HTML, so the caption looks there.
+  const made = [...generated].some((name) => html.includes("images/" + name));
   return el("figure", { class: "mockup" },
-    el("figcaption", { text: "Mockup drawn by the agent" }),
+    el("figcaption", { text: made ? "Contains an image generated through OpenAI" : "Mockup drawn by the agent" }),
     el("iframe", { class: "frame", sandbox: "", srcdoc: html, title: label })); // guard:sandbox
 }
 
@@ -208,6 +210,7 @@ async function poll() {
       current.replaceChildren(el("p", { class: "over",
         text: "The interview's server is not answering. If the agent starts a new page, it will give you its address." }));
       shown = "gone";
+      timer = setTimeout(poll, 3000); // it may only have been slow; once it answers, the tab counts again
     }
     return;
   }

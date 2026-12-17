@@ -815,6 +815,18 @@ s.bind(("", int(sys.argv[1]))); s.listen(); time.sleep(30)' "$taken" &
   else
     fail "the page's Markdown renderer does not switch raw HTML off"
   fi
+  if grep -q 'Contains an image generated through OpenAI' "$IV_DIR/page.js" \
+     && grep -q 'html.includes("images/" + name)' "$IV_DIR/page.js"; then
+    pass "a frame that shows a generated image is captioned as generated, not as a mockup"
+  else
+    fail "a generated image inside a frame is captioned as a mockup"
+  fi
+  # One failed check-in must not stop the tab for good, or an open tab would stop counting.
+  if grep -q 'setTimeout(poll, 3000)' "$IV_DIR/page.js"; then
+    pass "a tab keeps checking in after the server fails to answer once"
+  else
+    fail "a tab stops checking in after one failed request"
+  fi
   if grep -q '"Choose one or more."' "$IV_DIR/page.js"; then
     pass "a question that takes several alternatives says so in words"
   else
