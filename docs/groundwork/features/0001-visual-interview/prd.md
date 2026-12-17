@@ -79,13 +79,15 @@ the terminal.
   asks the question in the conversation. This is what makes a remote session safe, where a
   browser can appear to open with nobody looking at it.
 - That fallback holds for the rest of the session: the agent does not retry the page on every
-  question. The person can switch back by opening the URL and saying so ("use the page").
+  question. The person can switch back by opening the URL and saying so ("use the page"), or
+  by answering the pending question there.
 - "Comfortable typography" is a fixed standard, not a setting: body text at 20 pixels, lines
   of about 70 characters, light or dark following the system, and the system's own fonts, so
   no font is downloaded. The page has no size control of its own; the browser's zoom still
   works. Every question can be answered with the keyboard alone.
 - The page still asks one question at a time. Each question takes three kinds of answer
-  together: its alternatives (the agent declares single or multiple choice), a free-text
+  together: its alternatives (the agent declares single or multiple choice, and the page says
+  in words when more than one may be chosen), a free-text
   field that is always present, and a note per alternative, hidden until the person opens it.
   The per-alternative note is what makes partial agreement expressible.
 - The agent sends Markdown by default, and one fixed page template shipped with groundwork
@@ -100,7 +102,10 @@ the terminal.
 - The agent may also send free HTML for a question or an alternative, such as a mockup or a
   side-by-side comparison. It renders inside an isolated frame that cannot run script or
   reach the surrounding page, so nothing the agent sends can answer on the person's behalf.
-  (ADR 0002)
+  (ADR 0002) The page labels it as a mockup the agent drew, and labels an image generated
+  through feature 0002 as generated, so the person never takes one for the other.
+- The page names the repository the interview is about, so a person with more than one
+  session open knows which one is asking.
 - The page can show an image file the agent points to, in a question or in an alternative.
   That is all this feature does about images: it is what makes feature 0002 possible without
   changing the page.

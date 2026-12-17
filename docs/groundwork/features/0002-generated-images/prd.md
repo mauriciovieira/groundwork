@@ -37,7 +37,8 @@ Setting it up:
 
 - When `OPENAI_API_KEY` is set in the environment, `setup` proposes that name and the person
   only confirms. Otherwise it asks for the name of the variable that holds the OpenAI API key,
-  or lets the person say there is none.
+  or lets the person say there is none. Reconfiguring an existing config offers this
+  question too.
 - `docs/groundwork/config.json` stores the variable's name, never its value, as
   `"openai_api_key_env": "OPENAI_API_KEY"`. An absent key means there is none.
 - When it asks, `setup` says in one sentence what will leave the machine and where (a
@@ -68,7 +69,8 @@ During a session:
   This is a notice, not a question: it protects whoever cloned the repository with the
   variable already set.
 - When a call fails, or the named variable is empty in the session, the agent says why in one
-  line and draws that screen or logo as it does without a key. It does not call again for the
+  line, in the conversation and, while a page is open, on the page too, with how to switch
+  generation back on. It draws that screen or logo as it does without a key. It does not call again for the
   rest of the session, since an exhausted quota or an empty variable would fail every time;
   saying "use images" switches generation back on.
 - Generated images live with the interview's server and are gone when it stops, like the
