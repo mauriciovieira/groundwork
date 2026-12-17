@@ -8,6 +8,7 @@
 const history = document.getElementById("history");
 const current = document.getElementById("current");
 let shown = "";
+let generated = new Set(); // names of the images that came from the image API
 const md = window.markdownit({ html: false });
 
 function el(tag, attrs, ...children) {
@@ -27,6 +28,12 @@ function markdown(text) {
     a.target = "_blank"; // following a link must not lose an answer being written
     a.rel = "noopener noreferrer";
   }
+  for (const img of box.querySelectorAll("img")) {
+    if (!generated.has((img.getAttribute("src") || "").replace(/^images\//, ""))) continue;
+    const figure = el("figure", { class: "generated" });
+    img.replaceWith(figure);
+    figure.append(img, el("figcaption", { text: "Image generated through OpenAI" }));
+  }
   return box;
 }
 
@@ -35,7 +42,9 @@ function markdown(text) {
 // frame cannot reach this page or its API; it never becomes part of this page's own document.
 function frame(html, label) {
   if (typeof html !== "string") return null;
-  return el("iframe", { class: "frame", sandbox: "", srcdoc: html, title: label }); // guard:sandbox
+  return el("figure", { class: "mockup" },
+    el("figcaption", { text: "Mockup drawn by the agent" }),
+    el("iframe", { class: "frame", sandbox: "", srcdoc: html, title: label })); // guard:sandbox
 }
 
 // A mermaid block becomes a diagram once the library has loaded. Offline, or when a
@@ -158,6 +167,7 @@ async function send(event, q, form, status) {
 }
 
 function render(state) {
+  generated = new Set(state.generated || []);
   if (state.project && !document.title.endsWith(state.project)) {
     document.title = "Interview: " + state.project;
     document.querySelector("header h1").textContent = document.title;

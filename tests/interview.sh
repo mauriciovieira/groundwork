@@ -323,6 +323,13 @@ http.server.HTTPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()' "$ap
     else
       fail "generate did not put the API's image on the page (url '$url')"
     fi
+    # The page labels a generated image as generated, so it is never taken for a mockup or a file.
+    listed=$(iv_state "$D" | jq -c '.generated' 2>/dev/null || true)
+    if [ "$listed" = "[\"${url#images/}\"]" ]; then
+      pass "the state lists the generated image as generated, and not the one the image command showed"
+    else
+      fail "the state lists '$listed' as generated, expected only ${url#images/}"
+    fi
     sent=$(jq -c '[.path, .auth, .body.prompt, .body.n]' "$api_log" 2>/dev/null || true)
     if [ "$sent" = '["/images/generations","Bearer test-key-123","a login screen",1]' ]; then
       pass "generate sends one request carrying the key from the variable the config names"
@@ -745,6 +752,12 @@ s.bind(("", int(sys.argv[1]))); s.listen(); time.sleep(30)' "$taken" &
     pass "the page renders Markdown with raw HTML switched off"
   else
     fail "the page's Markdown renderer does not switch raw HTML off"
+  fi
+  if grep -q 'Mockup drawn by the agent' "$IV_DIR/page.js" && grep -q 'state\.generated' "$IV_DIR/page.js" \
+     && grep -q 'Image generated through OpenAI' "$IV_DIR/page.js"; then
+    pass "the page labels agent HTML as a mockup and a generated image as generated"
+  else
+    fail "the page does not tell a mockup from a generated image"
   fi
   if grep -q 'state\.project' "$IV_DIR/page.js" && grep -q 'document\.title' "$IV_DIR/page.js"; then
     pass "the page puts the repository's name in its heading and title"

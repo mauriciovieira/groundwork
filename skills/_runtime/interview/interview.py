@@ -118,13 +118,15 @@ class State:
         self.recap = None
         self.questions = []
         self.images = set()
+        self.generated = set()  # the images that came from the image API, which the page labels
         self.over = False
         self.loaded = False
 
     def snapshot(self):
         with self.lock:
             return {"recap": self.recap, "questions": self.questions, "over": self.over,
-                    "loaded": self.loaded, "project": self.project}
+                    "loaded": self.loaded, "project": self.project,
+                    "generated": sorted(self.generated)}
 
     def add_recap(self, text):
         """The recap goes before the first question, so it is refused once there is one."""
@@ -309,6 +311,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.send_json(400, {"error": "no such image in this session"})
             with state.lock:
                 state.images.add(name)
+                if data.get("generated") is True:
+                    state.generated.add(name)
             return self.send_json(200, {"url": "images/" + name})
 
         if rest == "api/end":
@@ -503,7 +507,7 @@ def image_type(data):
     return None
 
 
-def show_image(d, data):
+def show_image(d, data, generated=False):
     """Write image bytes into the session and register them with the page."""
     kind = image_type(data)
     if kind is None:
@@ -516,7 +520,7 @@ def show_image(d, data):
     path = os.path.abspath(os.path.join(images, name))
     with open(path, "wb") as f:
         f.write(data)
-    code, body = call(d, "POST", "api/image", {"name": name})
+    code, body = call(d, "POST", "api/image", {"name": name, "generated": generated})
     if code != 200:
         sys.exit(body.get("error", "the image was refused"))
     emit(dict(body, path=path))
@@ -575,7 +579,7 @@ def cmd_generate(args):
         unavailable("image generation failed: %s" % e, key)
     if image_type(data) is None:
         unavailable("image generation failed: the answer was not an image")
-    show_image(args.dir, data)
+    show_image(args.dir, data, generated=True)
 
 
 def cmd_end(args):
