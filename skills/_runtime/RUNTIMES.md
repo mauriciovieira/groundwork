@@ -92,6 +92,8 @@ question already had an answer.
    question, `loaded --dir <dir> -t 30`: exit 3 means no browser loaded the page, so say so,
    show the URL, and ask in the conversation for the rest of the session, until the person
    opens the URL and says "use the page".
+   An answer that arrives from the page counts as "use the page": when `answer` exits 5, or
+   `wait -t 0` prints an answer from the page, the person is there, so go back to it.
 5. **Wait.** `wait --dir <dir> -n <n> -t <seconds>` prints the answer,
    `{"choices", "notes", "text", "source"}`. Wait about 30 minutes in all, in slices if the
    runtime limits how long a command may run, then say in the conversation that you stopped
