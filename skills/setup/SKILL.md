@@ -1,6 +1,6 @@
 ---
 name: setup
-description: Groundwork configuration for this repository - issue tracker, docs location, triage labels, and rules file. Optional - every other skill bootstraps defaults on first use; run this to customize or reconfigure them.
+description: Groundwork configuration for this repository - issue tracker, docs location, triage labels, rules file, the interview page and generated images. Optional - every other skill bootstraps defaults on first use; run this to customize or reconfigure them.
 disable-model-invocation: true
 ---
 
@@ -24,7 +24,7 @@ Look for `docs/groundwork/config.json` (or the configured `docs_dir` if you alre
 
 - Show the user the current settings.
 - If `project_type` is missing, or it's `"existing"` with `detected_stack` missing or empty, that's an incomplete or backfill-needed state either way - don't just confirm and stop. Tell the user what's missing, then run step 2 below to detect it and step 4 to write it back into the existing config, leaving every other field untouched. This backfill doesn't need the full reconfigure interview.
-- Otherwise, ask whether they want to reconfigure, and if so, which fields (tracker, docs location, triage labels, rules file). Do not re-run the full interview blind.
+- Otherwise, ask whether they want to reconfigure, and if so, which fields (tracker, docs location, triage labels, rules file, the interview page, generated images). Do not re-run the full interview blind.
 - If they just want to confirm it's already set up and `project_type`/`detected_stack` are consistent, say so and stop.
 
 If it does not exist, continue.

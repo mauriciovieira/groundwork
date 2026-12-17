@@ -196,6 +196,11 @@ if awk '/^```json/{n++; next} n==1 && /^```/{exit} n==1' skills/setup/SKILL.md |
 else
   fail "setup's config shape does not list openai_api_key_env"
 fi
+if grep -q 'which fields (tracker, docs location, triage labels, rules file, the interview page, generated images)' skills/setup/SKILL.md; then
+  pass "reconfiguring with setup offers the interview page and generated images"
+else
+  fail "setup's reconfigure list leaves out the interview page or generated images"
+fi
 if grep -q 'OpenAI' skills/setup/SKILL.md && grep -q 'paid call' skills/setup/SKILL.md \
    && grep -q 'OPENAI_API_KEY' skills/setup/SKILL.md; then
   pass "setup names OpenAI, proposes OPENAI_API_KEY, and says each image is a paid call"
