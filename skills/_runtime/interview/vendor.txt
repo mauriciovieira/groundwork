@@ -18,5 +18,6 @@ cb992345949ccd6e8394b2cd6c465f7b897c864f845937dbf64e8997f389e164  entities.LICEN
 6b6a356c4337e2446841f30f3cdf7e7023af8c5260b5e347c0f987b9f6aa2644  mdurl.LICENSE
 # punycode.js 2.3.1, MIT, package/LICENSE-MIT.txt: https://registry.npmjs.org/punycode.js/-/punycode.js-2.3.1.tgz
 483acb265f182907d1caf6cff9c16c96f31325ed23792832cc5d8b12d5f88c8a  punycode.js.LICENSE
+# The next file is byte-identical to punycode.js's: both are Mathias Bynens's MIT text.
 # uc.micro 3.0.0, MIT, package/LICENSE.txt: https://registry.npmjs.org/uc.micro/-/uc.micro-3.0.0.tgz
 483acb265f182907d1caf6cff9c16c96f31325ed23792832cc5d8b12d5f88c8a  uc.micro.LICENSE
