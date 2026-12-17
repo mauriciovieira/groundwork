@@ -271,7 +271,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             length = int(self.headers.get("Content-Length") or 0)
         except ValueError:
             return self.send_json(400, {"error": "bad length"})
-        if length > MAX_BODY:
+        if length < 0 or length > MAX_BODY:
             return self.send_json(413, {"error": "too large"})
         try:
             data = json.loads(self.rfile.read(length) or b"null")
@@ -406,8 +406,11 @@ def call(d, method, path, body=None):
         with OPENER.open(req, timeout=10) as r:
             return r.status, json.loads(r.read() or b"null")
     except urllib.error.HTTPError as e:
-        return e.code, json.loads(e.read() or b"null")
-    except (urllib.error.URLError, ConnectionError, OSError):
+        try:
+            return e.code, json.loads(e.read() or b"null")
+        except ValueError:  # not this session's server: another one took the port
+            emit({"status": "gone"}, GONE)
+    except (OSError, http.client.HTTPException, ValueError):
         emit({"status": "gone"}, GONE)
 
 
@@ -432,17 +435,21 @@ def cmd_start(args):
     if args.dir and live(args.dir):
         emit({"dir": args.dir, "url": page_url(read_info(args.dir)), "fresh": False})
     d = tempfile.mkdtemp(prefix="groundwork-interview-")
-    log = open(os.path.join(d, "server.log"), "w")
-    subprocess.Popen([sys.executable, "-I", os.path.abspath(__file__), "serve", "--dir", d],
-                     stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
+    with open(os.path.join(d, "server.log"), "w") as log:
+        server = subprocess.Popen([sys.executable, "-I", os.path.abspath(__file__), "serve", "--dir", d],
+                                  stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
     deadline = time.time() + 10
-    while time.time() < deadline:
+    while time.time() < deadline and server.poll() is None:
         info = read_info(d)
         if info:
             emit({"dir": d, "url": page_url(info), "fresh": True})
         time.sleep(0.05)
     with open(os.path.join(d, "server.log")) as f:
-        sys.exit("the interview server did not start: " + f.read().strip())
+        reason = f.read().strip().splitlines()[-1:] or ["no reason given"]
+    if server.poll() is None:
+        server.kill()
+    shutil.rmtree(d, ignore_errors=True)
+    sys.exit("the interview server did not start: " + reason[0])
 
 
 def cmd_post(args):
@@ -597,7 +604,13 @@ def cmd_generate(args):
 
 
 def cmd_end(args):
-    call(args.dir, "POST", "api/end", {})
+    info = read_info(args.dir)
+    if info is not None:
+        try:
+            OPENER.open(urllib.request.Request(page_url(info) + "api/end", data=b"{}", method="POST"),
+                        timeout=10).close()
+        except (OSError, http.client.HTTPException):
+            pass  # a server already gone has ended the interview too
     emit({"over": True})
 
 

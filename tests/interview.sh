@@ -512,6 +512,12 @@ s.bind(("", int(sys.argv[1]))); s.listen(); time.sleep(30)' "$taken" &
     else
       fail "the ended server is still running or left its directory"
     fi
+    rc=0; out=$(python3 -I "$IV_PY" end --dir "$D" 2>/dev/null) || rc=$?
+    if [ "$rc" = 0 ] && [ "$(printf '%s' "$out" | jq -r .over)" = true ]; then
+      pass "ending an interview whose server has already stopped is not an error"
+    else
+      fail "a second end ended with status $rc and '$out'"
+    fi
   fi
 
   # ---------------------------------------------------------------- history
@@ -523,6 +529,15 @@ s.bind(("", int(sys.argv[1]))); s.listen(); time.sleep(30)' "$taken" &
     two='{"skill":"survey","body":"%s","multiple":false,"options":[{"id":"a","label":"Alpha"},{"id":"b","label":"Beta"}]}'
     # shellcheck disable=SC2059
     iv_post "$H" "$(printf "$two" First)" >/dev/null
+    # A session whose recorded port now belongs to another session's server, which refuses
+    # its secret in plain text: that is a server gone, not a crash.
+    mkdir -p "$iv_tmp/stale" && jq '.secret = "not-this-one"' "$H/server.json" > "$iv_tmp/stale/server.json"
+    rc=0; out=$(python3 -I "$IV_PY" wait --dir "$iv_tmp/stale" -n 1 -t 0 2>/dev/null) || rc=$?
+    if [ "$rc" = 4 ] && [ "$(printf '%s' "$out" | jq -r .status)" = gone ]; then
+      pass "another session's server on the recorded port counts as gone"
+    else
+      fail "against another session's server the command ended with status $rc and '$out'"
+    fi
     iv_page_answer "$H" '{"n":1,"choices":["a"],"notes":{},"text":"one"}' >/dev/null
     # shellcheck disable=SC2059
     iv_post "$H" "$(printf "$two" Second)" >/dev/null
@@ -745,6 +760,17 @@ s.bind(("", int(sys.argv[1]))); s.listen(); time.sleep(30)' "$taken" &
     i=0; while [ -d "$I2" ] && [ $i -lt 100 ]; do i=$((i + 1)); sleep 0.1; done
     if [ ! -d "$I2" ]; then pass "once the tab stops checking in, that server ends too"
     else fail "the visited server never ended after the visits stopped"; fi
+  fi
+
+  # A server that cannot start says so at once and leaves no session directory behind.
+  mkdir -p "$iv_tmp/nostart"
+  t0=$(date +%s); rc=0
+  TMPDIR="$iv_tmp/nostart" GROUNDWORK_INTERVIEW_FIRST_PORT=70000 python3 -I "$IV_PY" start >/dev/null 2>&1 || rc=$?
+  t1=$(date +%s)
+  if [ "$rc" != 0 ] && [ -z "$(ls -A "$iv_tmp/nostart")" ] && [ $((t1 - t0)) -lt 5 ]; then
+    pass "a server that cannot start fails at once and leaves no session directory"
+  else
+    fail "a failed start ended with status $rc after $((t1 - t0))s, leaving: $(ls -A "$iv_tmp/nostart")"
   fi
 
   # ------------------------------------------------------------- the page
