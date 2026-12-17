@@ -108,7 +108,7 @@ function renderForm(q) {
   const heading = divider(q);
   const fieldset = el("fieldset", { "aria-labelledby": "q-body" });
   if (q.options.length) {
-    fieldset.append(el("p", { class: "quiet", text: q.multiple ? "Choose any." : "Choose one." }));
+    fieldset.append(el("p", { class: "quiet", text: q.multiple ? "Choose one or more." : "Choose one." }));
   }
   q.options.forEach((o, i) => {
     const id = "opt-" + i;

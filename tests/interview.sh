@@ -753,6 +753,11 @@ s.bind(("", int(sys.argv[1]))); s.listen(); time.sleep(30)' "$taken" &
   else
     fail "the page's Markdown renderer does not switch raw HTML off"
   fi
+  if grep -q '"Choose one or more."' "$IV_DIR/page.js"; then
+    pass "a question that takes several alternatives says so in words"
+  else
+    fail "a multiple-choice question does not say that more than one may be chosen"
+  fi
   if grep -q 'Mockup drawn by the agent' "$IV_DIR/page.js" && grep -q 'state\.generated' "$IV_DIR/page.js" \
      && grep -q 'Image generated through OpenAI' "$IV_DIR/page.js"; then
     pass "the page labels agent HTML as a mockup and a generated image as generated"
