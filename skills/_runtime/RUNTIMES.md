@@ -151,8 +151,10 @@ OpenAI with the named variable, and that saying "no images" turns that off for t
 
 **When generation fails.** `generate` exits 6 and prints
 `{"status": "unavailable", "reason"}` when the call fails or the named variable is empty, and
-shows nothing. Say the reason in one line, draw that screen or logo as you would without a
-key, and do not call `generate` again for the rest of the session, until the person says
+shows nothing. Say the reason in one line in the conversation and, while a page is open, at the
+top of the next question's body too, with how to turn generation back on ("use images"): the
+person may be reading only the page. Draw that screen or logo as you would without a key, and
+do not call `generate` again for the rest of the session, until the person says
 "use images". Saying "no images" turns generation off for the session the same way. Exit 1
 means the config names no variable, which is the same as having no key.
 

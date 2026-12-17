@@ -213,7 +213,8 @@ for phrase in '"html"' 'empty sandbox' 'Mockups are static' \
   'An image inside the HTML must be one registered' \
   'a logo suggestion is a generated image' 'a logo suggestion is SVG the agent writes' \
   'exits 6' '"use images"' '"no images"' 'for the rest of the session' \
-  'docs/groundwork/features/NNNN-slug/images/' 'copy `path`'; do
+  'docs/groundwork/features/NNNN-slug/images/' 'copy `path`' \
+  'while a page is open, at the top of the next question'; do
   printf '%s' "$imgs" | grep -qF -- "$phrase" || missing="$missing [$phrase]"
 done
 check_empty "RUNTIMES.md says how to send HTML, show logos, fall back when generation fails, and keep an image" "$missing"
