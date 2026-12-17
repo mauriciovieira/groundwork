@@ -68,7 +68,7 @@ Answering with a name is the consent for this repository; nothing asks again per
 
 ## 4. Write the config
 
-If `docs/groundwork/config.json` doesn't exist yet, create the docs directory and write it fresh with every field below. If it already exists (a reconfigure, or the backfill from step 1), **update it in place**: merge only the fields that changed - the ones the user just answered, or `project_type`/`detected_stack` on a backfill - and leave every other existing field exactly as it was. Never regenerate the whole file from this template over an existing config; that's how a backfill run would silently clobber someone's `tracker`, `docs_dir`, `triage_labels`, or `rules_file`.
+If `docs/groundwork/config.json` doesn't exist yet, create the docs directory and write it fresh with every field below that applies: leave out `openai_api_key_env` unless the person named a variable. If it already exists (a reconfigure, or the backfill from step 1), **update it in place**: merge only the fields that changed - the ones the user just answered, or `project_type`/`detected_stack` on a backfill - and leave every other existing field exactly as it was. Never regenerate the whole file from this template over an existing config; that's how a backfill run would silently clobber someone's `tracker`, `docs_dir`, `triage_labels`, or `rules_file`.
 
 Full shape of the file:
 

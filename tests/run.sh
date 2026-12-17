@@ -201,6 +201,11 @@ if grep -q 'which fields (tracker, docs location, triage labels, rules file, the
 else
   fail "setup's reconfigure list leaves out the interview page or generated images"
 fi
+if grep -q 'leave out `openai_api_key_env` unless the person named a variable' skills/setup/SKILL.md; then
+  pass "setup writes the image key's variable only when the person named one"
+else
+  fail "setup's config shape would write consent to generated images that nobody gave"
+fi
 if grep -q 'OpenAI' skills/setup/SKILL.md && grep -q 'paid call' skills/setup/SKILL.md \
    && grep -q 'OPENAI_API_KEY' skills/setup/SKILL.md; then
   pass "setup names OpenAI, proposes OPENAI_API_KEY, and says each image is a paid call"
