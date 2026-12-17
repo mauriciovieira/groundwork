@@ -270,8 +270,9 @@ else
 
     # A stand-in for OpenAI's image API on loopback: it logs each request and answers
     # with the same PNG, base64-encoded the way the real API returns it. While the file
-    # api.mode exists it answers from it instead: "bad" is a 200 that is not an image, and
-    # "401 text" is the message of a 401 error, and anything else the message of a 429.
+    # api.mode exists it answers from it instead: "bad" is a 200 that is not an image,
+    # "redirect" a 302 to /followed, "401 text" is the message of a 401 error, and anything
+    # else the message of a 429. A GET is logged too, so a followed redirect shows.
     api_log="$iv_tmp/api.log"; : > "$api_log"
     api_mode="$iv_tmp/api.mode"
     api_port=$((IV_BASE + 30))
@@ -286,6 +287,12 @@ class H(http.server.BaseHTTPRequestHandler):
         code, data = 200, {"data": [{"b64_json": png}]}
         if os.path.exists(sys.argv[4]):
             mode = open(sys.argv[4]).read().strip()
+            if mode == "redirect":
+                self.send_response(302)
+                self.send_header("Location", "/followed")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
             if mode == "bad":
                 data = {"data": [{"b64_json": base64.b64encode(b"not an image").decode()}]}
             else:
@@ -293,6 +300,15 @@ class H(http.server.BaseHTTPRequestHandler):
                 data = {"error": {"message": mode.replace("401 ", "", 1)}}
         out = json.dumps(data).encode()
         self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(out)))
+        self.end_headers()
+        self.wfile.write(out)
+    def do_GET(self):
+        with open(sys.argv[3], "a") as f:
+            f.write(json.dumps({"path": self.path, "auth": self.headers.get("Authorization"), "body": None}) + "\n")
+        out = json.dumps({"data": [{"b64_json": png}]}).encode()
+        self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(out)))
         self.end_headers()
@@ -405,6 +421,26 @@ http.server.HTTPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()' "$ap
       pass "generate works again once the API does, so a failure leaves nothing behind"
     else
       fail "generate did not work after the API recovered"
+    fi
+    # The address override exists for this stand-in alone. A value that starts like loopback
+    # but names another host after an @ is refused before any connection is opened.
+    asked=$(grep -c . "$api_log")
+    rc=0; (cd "$iv_tmp/keyed" && printf 'x' | IV_TEST_IMAGE_KEY=test-key-123 \
+      GROUNDWORK_OPENAI_BASE_URL="http://127.0.0.1:1@127.0.0.1:$api_port" \
+      python3 -I "$ROOT/$IV_PY" generate --dir "$D") >/dev/null 2>&1 || rc=$?
+    if [ "$rc" = 1 ] && [ "$(grep -c . "$api_log")" = "$asked" ]; then
+      pass "a test API address that is not plainly loopback is refused before any connection"
+    else
+      fail "generate with a disguised API address ended with status $rc"
+    fi
+    # A redirect would carry the key's header to wherever it points, so it is not followed.
+    printf 'redirect\n' > "$api_mode"
+    rc=0; out=$(iv_generate keyed test-key-123 2>/dev/null) || rc=$?
+    rm -f "$api_mode"
+    if [ "$rc" = 6 ] && ! grep -q '"/followed"' "$api_log"; then
+      pass "generate does not follow a redirect, which would carry the key elsewhere"
+    else
+      fail "generate followed a redirect (status $rc, '$out')"
     fi
     check_empty "the generate command takes no argument that could carry a key" \
       "$(python3 -I "$IV_PY" generate --help | grep -i 'key\|token\|secret' || true)"

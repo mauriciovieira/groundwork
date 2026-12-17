@@ -390,6 +390,11 @@ def page_url(info):
 OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args):  # a 3xx then raises HTTPError with its own status
+        return None
+
+
 def call(d, method, path, body=None):
     info = read_info(d)
     if info is None:
@@ -555,16 +560,25 @@ def cmd_generate(args):
     key = os.environ.get(var)
     if not key:
         unavailable("no image key: the variable %s is empty" % var)
-    # The tests point this at a stand-in; anything but loopback would send the key elsewhere.
-    base = os.environ.get("GROUNDWORK_OPENAI_BASE_URL", "")
-    if not base.startswith("http://127.0.0.1:"):
-        base = OPENAI_API
+    # The tests point this at a stand-in on loopback, and nothing else: anything else would
+    # send the key elsewhere. Only a plain http://127.0.0.1:PORT is accepted, so a value with
+    # an @ in it cannot name another host.
+    base = os.environ.get("GROUNDWORK_OPENAI_BASE_URL") or None
+    if base:
+        parts = urllib.parse.urlsplit(base)
+        if not (parts.scheme == "http" and parts.hostname == "127.0.0.1" and "@" not in parts.netloc):
+            sys.exit("GROUNDWORK_OPENAI_BASE_URL must be http://127.0.0.1:PORT")
+    # A redirect would carry the Authorization header to wherever it points, so none is
+    # followed. The stand-in is reached without a proxy; the real API uses the system's own.
+    handlers = [NoRedirect] + ([urllib.request.ProxyHandler({})] if base else [])
+    opener = urllib.request.build_opener(*handlers)
+    base = base or OPENAI_API
     req = urllib.request.Request(
         base + "/images/generations", method="POST",
         data=json.dumps({"model": IMAGE_MODEL, "prompt": prompt, "size": args.size, "n": 1}).encode(),
         headers={"Content-Type": "application/json", "Authorization": "Bearer " + key})
     try:
-        with urllib.request.urlopen(req, timeout=300) as r:
+        with opener.open(req, timeout=300) as r:
             data = base64.b64decode(json.load(r)["data"][0]["b64_json"])
     except urllib.error.HTTPError as e:
         try:
