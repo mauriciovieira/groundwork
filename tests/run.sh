@@ -242,7 +242,8 @@ for phrase in '## 4. Show an interview on a page' '**Degraded path:**' \
   'Also write the question in full in the' '`loaded --dir <dir> -t 30`' \
   'Wait about 30 minutes in all' 'post the recap, and ask the pending question again' \
   'History on the page is read-only' 'To change an earlier answer the person says so' \
-  'An answer that arrives from the page counts as "use the page"'; do
+  'An answer that arrives from the page counts as "use the page"' \
+  'from the repository root, whose name the page shows'; do
   printf '%s' "$cap" | grep -qF -- "$phrase" || missing="$missing [$phrase]"
 done
 check_empty "RUNTIMES.md describes the page as capability 4, its boundary, its off switches, the mirrored question, the browser and wait limits, the restart and read-only history" "$missing"

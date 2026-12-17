@@ -75,9 +75,11 @@ question already had an answer.
    the session fell back to the conversation (step 4). Otherwise run
    `sh interview/available.sh`: on `unavailable: <reason>`, say the reason in one line and
    use the degraded path.
-2. **Open it.** `python3 interview.py start`, or `start --dir <dir>` with the `dir` an earlier
-   `start` printed in this session, which reuses that server if it is alive. It prints
-   `{"dir", "url", "fresh"}`. Open the URL in the person's browser if the runtime can, and
+2. **Open it.** Run `python3 interview.py start`
+   from the repository root, whose name the page shows, or `start --dir <dir>` with the
+   `dir` an earlier `start` printed in this session, which reuses that server if it is
+   alive. It prints `{"dir", "url", "fresh"}`. Open the URL in the person's browser if the
+   runtime can, and
    say in one line that the questions are on a page at that URL, and that "ask me here" keeps
    them in the conversation. With a key for images, the same line says that images are
    generated through OpenAI with the named variable and that "no images" turns that off.
