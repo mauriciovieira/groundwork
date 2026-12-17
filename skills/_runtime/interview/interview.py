@@ -112,8 +112,9 @@ WAITING, GONE, TAKEN, UNAVAILABLE = 3, 4, 5, 6
 
 
 class State:
-    def __init__(self):
+    def __init__(self, project=""):
         self.lock = threading.Lock()
+        self.project = project
         self.recap = None
         self.questions = []
         self.images = set()
@@ -123,7 +124,7 @@ class State:
     def snapshot(self):
         with self.lock:
             return {"recap": self.recap, "questions": self.questions, "over": self.over,
-                    "loaded": self.loaded}
+                    "loaded": self.loaded, "project": self.project}
 
     def add_recap(self, text):
         """The recap goes before the first question, so it is refused once there is one."""
@@ -354,7 +355,7 @@ def serve(d):
     srv.last_contact = time.monotonic()
     threading.Thread(target=watch, args=(srv,), daemon=True).start()
     srv.secret = secrets.token_urlsafe(24)
-    srv.state = State()
+    srv.state = State(os.path.basename(os.getcwd()))  # start runs from the repository root
     srv.dir = d
     signal.signal(signal.SIGTERM, lambda *_: threading.Thread(target=srv.shutdown).start())
     info = os.path.join(d, "server.json")

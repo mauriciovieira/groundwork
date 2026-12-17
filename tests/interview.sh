@@ -151,6 +151,10 @@ else
     shown=$(curl -s --noproxy '*' "${PAGE}api/state" | jq -r '.questions[0].body')
     if [ "$shown" = "Which one?" ]; then pass "the page's state carries the posted question"
     else fail "the page's state shows '$shown'"; fi
+    # The server was started from the repository root, the way an agent runs it.
+    project=$(curl -s --noproxy '*' "${PAGE}api/state" | jq -r .project)
+    if [ "$project" = "$(basename "$(pwd)")" ]; then pass "the page's state names the repository the interview is about"
+    else fail "the page's state names the project '$project'"; fi
 
     code=$(iv_code -X POST -H 'Content-Type: application/json' \
       -d '{"n":1,"choices":["b"],"notes":{"b":"closer"},"text":"because"}' "${PAGE}api/answer")
@@ -741,6 +745,11 @@ s.bind(("", int(sys.argv[1]))); s.listen(); time.sleep(30)' "$taken" &
     pass "the page renders Markdown with raw HTML switched off"
   else
     fail "the page's Markdown renderer does not switch raw HTML off"
+  fi
+  if grep -q 'state\.project' "$IV_DIR/page.js" && grep -q 'document\.title' "$IV_DIR/page.js"; then
+    pass "the page puts the repository's name in its heading and title"
+  else
+    fail "the page does not show which repository the interview is about"
   fi
 fi
 

@@ -158,6 +158,10 @@ async function send(event, q, form, status) {
 }
 
 function render(state) {
+  if (state.project && !document.title.endsWith(state.project)) {
+    document.title = "Interview: " + state.project;
+    document.querySelector("header h1").textContent = document.title;
+  }
   const answered = state.questions.filter((q) => q.answer);
   const pending = state.questions.find((q) => !q.answer);
   const key = [state.recap ? 1 : 0, state.questions.length, answered.length, state.over].join(":");
