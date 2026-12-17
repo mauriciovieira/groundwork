@@ -137,15 +137,20 @@ image from another site does not load.
 **Screens and logos** are drawn according to `openai_api_key_env` in
 `docs/groundwork/config.json` (feature 0002):
 
-- **With a key** (the field names a variable that is set): a screen is a generated image,
-  and it replaces the HTML mockup rather than sitting beside it; a logo suggestion is a
-  generated image too. Pipe a prompt that describes it to
+- **With a key** (the field names a variable; whether it is set is for `generate` to find out,
+  so never read it yourself): a screen is a generated image, and it replaces the HTML mockup
+  rather than sitting beside it; a logo suggestion is a generated image too. Pipe a prompt
+  that describes it to
   `python3 skills/_runtime/interview/interview.py generate --dir <dir>` (add
   `--size 1024x1536` for a phone screen). It prints `{"url", "path"}`; put the image in the
-  question's Markdown as `![what it shows](<url>)`. The command reads the key from the
-  variable itself: never pass the key, print it, or put it in a prompt.
-- **Without a key**: a screen is a static HTML mockup in the frame (`"html"`), and a logo
-  suggestion is SVG the agent writes, inline in that HTML. Nothing leaves the machine.
+  question's Markdown as `![what it shows](<url>)`. For an alternative, which has no
+  Markdown, give it
+  `"html": "<img src=\"<url>\" alt=\"what it shows\" style=\"max-width:100%\">"`;
+  the page captions that frame as a generated image, not as a mockup. The command reads the
+  key from the variable itself: never pass the key, print it, or put it in a prompt.
+- **Without a key** (the field is absent): a screen is a static HTML mockup in the frame
+  (`"html"`), and a logo suggestion is SVG the agent writes, inline in that HTML. Nothing
+  leaves the machine.
 - Diagrams stay `mermaid` blocks with a key or without one. They never go to the image API.
 
 With a key, the one line that announces the page also says that images are generated through
